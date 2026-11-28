@@ -30,6 +30,8 @@ Run:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 import unicodedata
@@ -44,8 +46,9 @@ import nflreadpy as nfl
 from config import (
     CURRENT_YEAR, FEATURES, MODEL_TARGET, model_path, PREDICTIONS, CANDIDATES_CSV,
     SEASON_GAMES, MIN_TEAM_GAME_SHARE, BOARD_POSITIONS, TOP_N, BOARD_DEPTH, CANDIDATE_POOL,
-    ARCHIVES_TO_KEEP,
+    ARCHIVES_TO_KEEP, CHECKS_DIRNAME, EXCLUDE_PLAYERS,
 )
+from src.checks.exclusions import ExclusionLog
 from src.features import add_derived_features, feature_matrix
 
 
@@ -179,18 +182,52 @@ def passer_rating(df: pd.DataFrame) -> pd.Series:
 # ------------------------
 # Board
 # ------------------------
-def build_board(season: int, through_week: int | None = None) -> tuple[pd.DataFrame, int]:
-    """All eligible QB/RB/WR, scored and ranked. Returns (board, through_week)."""
+def feed_fingerprint(weekly: pd.DataFrame, totals: pd.DataFrame) -> dict:
+    """What the freshness check compares between runs: rows, games per week, a hash of season-to-date totals."""
+    cols = ["player_id", "games"] + COUNTING_COLS
+    t = totals[cols].sort_values("player_id").round(4)
+    return {"rows": int(len(weekly)),
+            "players": int(totals["player_id"].nunique()),
+            "games_by_week": {str(int(k)): int(v) for k, v in weekly.groupby("week")["game_id"].nunique().items()},
+            "stats_sha256": hashlib.sha256(t.to_csv(index=False).encode()).hexdigest()}
+
+
+def build_board(season: int, through_week: int | None = None, log: ExclusionLog | None = None,
+                info: dict | None = None) -> tuple[pd.DataFrame, int]:
+    """All eligible QB/RB/WR, scored and ranked. Returns (board, through_week).
+    Every player dropped on the way is recorded in `log` (src/checks/exclusions.py), with the rule;
+    `info` gets the feed fingerprint for the freshness check."""
+    log = log if log is not None else ExclusionLog()
     weekly = load_weekly(season, through_week)
     if weekly.empty:
         return pd.DataFrame(), 0
     week = int(weekly["week"].max())
 
+    # Rows without a player: nflverse has one empty placeholder row a week (no stats); anything else is a feed bug
+    no_id = weekly["player_id"].isna()
+    empty = weekly[COUNTING_COLS].fillna(0).eq(0).all(axis=1)
+    log.drop(weekly[no_id], ~empty[no_id], "empty_feed_row", "weekly row with no player_id and no stats", None,
+             configured=True)
+    log.drop(weekly[no_id], empty[no_id], "missing_player_id", "weekly row has stats but no player_id", None,
+             configured=False)
+    weekly = weekly[~no_id]
+
     # Record and team games by stint, so a traded player isn't given his new team's season (player_records)
-    players = season_to_date(weekly).merge(
-        player_records(weekly, team_results(season, week), week), on="player_id", how="left")
-    players = players[players["position"].isin(BOARD_POSITIONS) & players["team_games"].gt(0)]
-    players = players[players["games"] / players["team_games"] >= MIN_TEAM_GAME_SHARE]
+    totals = season_to_date(weekly)
+    if info is not None:
+        info.update(feed_fingerprint(weekly, totals))
+    players = totals.merge(player_records(weekly, team_results(season, week), week), on="player_id", how="left")
+    players = log.drop(players, players["position"].notna(), "missing_position", "position blank in the feed",
+                       None, configured=False)
+    players = log.drop(players, players["position"].isin(BOARD_POSITIONS), "position", "BOARD_POSITIONS",
+                       "/".join(BOARD_POSITIONS))
+    players = log.drop(players, ~players["player_id"].isin(list(EXCLUDE_PLAYERS)), "manual", "EXCLUDE_PLAYERS")
+    players = log.drop(players, players["team_games"].notna(), "team_record_join_miss",
+                       "no team record from player_records (team/schedule join)", None, configured=False)
+    players = log.drop(players, players["team_games"].gt(0), "zero_team_games", "team_games is 0", None,
+                       configured=False)
+    players = log.drop(players, players["games"] / players["team_games"] >= MIN_TEAM_GAME_SHARE,
+                       "min_team_game_share", "MIN_TEAM_GAME_SHARE", MIN_TEAM_GAME_SHARE)
     if players.empty:
         return pd.DataFrame(), week
 
@@ -268,16 +305,49 @@ def write_candidates(board: pd.DataFrame, path: Path) -> None:
 # ------------------------
 # Main
 # ------------------------
+def write_check_inputs(outdir: Path, board: pd.DataFrame, log: ExclusionLog, info: dict, season: int,
+                       week: int, updated_utc: str, replay: bool) -> None:
+    """checks/: pool_latest.csv (every eligible player, ranked), exclusions_latest.csv, inputs_latest.json.
+    inputs_latest.json keeps the previous run's fingerprint (`previous_run`) for the unchanged-data check."""
+    cdir = outdir / CHECKS_DIRNAME
+    cdir.mkdir(parents=True, exist_ok=True)
+    board[["rank", "player_id", "player_name", "team", "position", "games", "team_games", "model_score"]] \
+        .to_csv(cdir / "pool_latest.csv", index=False)
+    excl = log.frame()
+    excl.to_csv(cdir / "exclusions_latest.csv", index=False)
+    path = cdir / "inputs_latest.json"
+    previous = None
+    if path.exists():
+        old = json.loads(path.read_text(encoding="utf-8"))
+        previous = {k: old.get(k) for k in ("through_week", "stats_sha256", "rows", "updated_utc")}
+    data = {"season": season, "through_week": week, "updated_utc": updated_utc, "replay": replay,
+            **info, "previous_run": previous}
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    counts = excl.groupby("reason").size().sort_values(ascending=False) if len(excl) else pd.Series(dtype=int)
+    print(f"Exclusions -> {cdir / 'exclusions_latest.csv'}: "
+          + (", ".join(f"{r} {n}" for r, n in counts.items()) or "none"))
+
+
+def run_board_checks(outdir: Path) -> None:
+    """Local one-process run: the same checks the workflow runs as its own step. FAIL stops before publishing."""
+    from src.checks import run_checks
+    report = run_checks.run(outdir)
+    print()
+    print((outdir / CHECKS_DIRNAME / "checks_latest.md").read_text(encoding="utf-8"))
+    if report["status"] == "FAIL":
+        raise SystemExit("Board checks FAILED: not publishing. Fix the cause, or --skip-checks for a local replay.")
+
+
 def run(season: int = CURRENT_YEAR, through_week: int | None = None,
-        outdir: Path | None = None, publish: bool = True, reel: bool = True) -> Path:
+        outdir: Path | None = None, publish: bool = True, reel: bool = True, checks: bool = True) -> Path:
+    """Score and write the board. With publish, run the board checks (unless checks=False), then publish."""
     default_out = PREDICTIONS / str(season)
     outdir = Path(outdir or default_out)
     outdir.mkdir(parents=True, exist_ok=True)
-    # A replay/dry run into another folder must not overwrite the live candidates feed.
-    candidates = CANDIDATES_CSV if outdir.resolve() == default_out.resolve() else outdir / CANDIDATES_CSV.name
 
     print(f"Scoring {season} (model: {MODEL_TARGET})...")
-    board, week = build_board(season, through_week)
+    log, info = ExclusionLog(), {}
+    board, week = build_board(season, through_week, log, info)
     if board.empty:
         # Fail loudly — never overwrite the last good board with an empty one.
         raise SystemExit(f"ERROR: empty MVP board for {season} through week {week} — "
@@ -310,19 +380,48 @@ def run(season: int = CURRENT_YEAR, through_week: int | None = None,
     print(top[show].to_string(index=False))
     print(f"\nSaved -> {latest}")
     print(f"Saved -> {board_latest} ({len(deep)} deep)")
+    write_check_inputs(outdir, board, log, info, season, week, deep["updated_utc"].iloc[0],
+                       replay=through_week is not None)
 
     if publish:
-        write_candidates(board, candidates)
-        publish_outputs(deep, outdir, season, week)
-        if reel:
-            # The reel is extra: a failure here must never cost the board, slides or caption.
-            # CI passes --no-reel and renders it as its own step, after missing headshots are fetched.
-            try:
-                from src.publish.render_reel import make_reel
-                make_reel(outdir)
-            except Exception as e:
-                print(f"  [WARN] Reel failed: {e}")
+        if checks:
+            run_board_checks(outdir)
+        else:
+            print("  [WARN] --skip-checks: board checks skipped (local replays only).")
+        publish_stage(outdir, season, deep, reel)
     return latest
+
+
+def publish_stage(outdir: Path, season: int, deep: pd.DataFrame, reel: bool) -> None:
+    """Candidates, chips, graphics, caption and (unless reel=False) the reel, for a checked board."""
+    default_out = PREDICTIONS / str(season)
+    # A replay/dry run into another folder must not overwrite the live candidates feed.
+    candidates = CANDIDATES_CSV if outdir.resolve() == default_out.resolve() else outdir / CANDIDATES_CSV.name
+    week = int(deep["through_week"].iloc[0])
+    write_candidates(deep, candidates)
+    publish_outputs(deep, outdir, season, week)
+    if reel:
+        # The reel is extra: a failure here must never cost the board, slides or caption.
+        # CI passes --no-reel and renders it as its own step, after missing headshots are fetched.
+        try:
+            from src.publish.render_reel import make_reel
+            make_reel(outdir)
+        except Exception as e:
+            print(f"  [WARN] Reel failed: {e}")
+
+
+def publish_only(season: int = CURRENT_YEAR, outdir: Path | None = None, reel: bool = True,
+                 checks: bool = True) -> None:
+    """The workflow's publish step: publish the board `--no-publish` wrote, once its checks passed."""
+    outdir = Path(outdir or PREDICTIONS / str(season))
+    if checks:
+        from src.checks.run_checks import gate
+        g = gate(outdir)
+        if g.status == "FAIL":
+            raise SystemExit("ERROR: not publishing. " + " ".join(m["text"] for m in g.messages))
+    deep = pd.read_csv(outdir / "board_mvp_latest.csv", dtype={"player_id": str})[BOARD_COLS]
+    print(f"Publishing {season} Week {int(deep['through_week'].iloc[0])} ({len(deep)} deep) from {outdir}")
+    publish_stage(outdir, season, deep, reel)
 
 
 def publish_outputs(deep: pd.DataFrame, outdir: Path, season: int, week: int) -> None:
@@ -361,8 +460,16 @@ def main() -> None:
                         help="skip candidates, chips, graphic, captions and the reel")
     parser.add_argument("--no-reel", action="store_true",
                         help="skip the weekly reel (CI renders it as a separate step)")
+    parser.add_argument("--publish-only", action="store_true",
+                        help="publish the board already written (by --no-publish), once its checks passed")
+    parser.add_argument("--skip-checks", action="store_true",
+                        help="LOCAL REPLAYS ONLY: skip the board checks and the publish gate")
     args = parser.parse_args()
-    run(args.season, args.through_week, args.outdir, publish=not args.no_publish, reel=not args.no_reel)
+    if args.publish_only:
+        publish_only(args.season, args.outdir, reel=not args.no_reel, checks=not args.skip_checks)
+    else:
+        run(args.season, args.through_week, args.outdir, publish=not args.no_publish, reel=not args.no_reel,
+            checks=not args.skip_checks)
 
 
 if __name__ == "__main__":

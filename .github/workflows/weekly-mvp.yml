@@ -10,6 +10,9 @@
 #      top10 + 30-deep board CSVs, movement snapshot, chips, board + bubble
 #      PNGs, carousel caption; predictions/nfl_candidates.csv
 #   4. Fails loudly if the top-10 board is empty
+#   4b. Board checks (src/checks/): freshness, exclusion log, independent coverage. A FAIL stops
+#      everything after it (publish, reel, commit) and emails the summary; WARNs never block.
+#      Scoring (--no-publish), checks, then publishing (--publish-only) are separate steps.
 #   5. Renders the weekly reel (MP4 + narration script) and uploads the MP4 to the
 #      "reel-latest" release; both steps are continue-on-error
 #   6. Uploads CSVs + PNGs + captions + reel as artifacts
@@ -21,6 +24,7 @@
 # Secrets (repo Settings → Secrets → Actions):
 #   ANTHROPIC_API_KEY  — chips + caption + reel script; without it those steps are skipped
 #   STINGER_ASSETS_PAT — only if stinger-assets is private (uncomment below)
+#   RESEND_API_KEY, SOCIAL_EMAIL_TO — the failed-checks email (same values as stinger-website's); skipped without
 # ---------------------------------------------------------------
 
 name: Weekly NFL MVP Prediction
@@ -103,13 +107,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # --no-reel: the reel is rendered below, after any missing headshots are fetched
-      - name: Run weekly prediction
-        run: python -m src.Predictions.predict_current --no-reel
+      # Scoring only: board CSVs + the checks' inputs (predictions/{year}/checks/). Nothing is published yet.
+      - name: Score the weekly board
+        run: python -m src.Predictions.predict_current --no-publish
         env:
           PYTHONIOENCODING: utf-8
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          STINGER_ASSETS_DIR: ${{ github.workspace }}/stinger-assets
 
       # predict_current exits non-zero on an empty board; this double-checks the
       # file it wrote so a silent regression can't publish a header-only CSV.
@@ -123,6 +125,23 @@ jobs:
             echo "::error::Top-10 MVP board is empty"
             exit 1
           fi
+
+      # Freshness, exclusion log, independent coverage (src/checks/). A FAIL exits non-zero, so nothing below
+      # publishes (chips, graphics, reel, commit); WARNs don't stop anything. The summary goes to this job's
+      # summary page; the weekly social-draft email carries it too. Never --skip-checks here.
+      - name: Board checks
+        id: checks
+        run: python -m src.checks.run_checks
+        env:
+          PYTHONIOENCODING: utf-8
+
+      # --no-reel: the reel is rendered below, after any missing headshots are fetched
+      - name: Publish (candidates, chips, graphics, caption)
+        run: python -m src.Predictions.predict_current --publish-only --no-reel
+        env:
+          PYTHONIOENCODING: utf-8
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STINGER_ASSETS_DIR: ${{ github.workspace }}/stinger-assets
 
       # A player new to the slides (ranks 1-15) has no headshot until stinger-assets' daily sync, which only
       # sees him after this run commits. Fetch any missing ones now (this sport's ESPN rosters only, ~25 s;
@@ -207,3 +226,21 @@ jobs:
             git commit -m "chore: weekly NFL MVP update $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
             git push
           fi
+
+      # A FAIL means no board commit, so no social draft and no weekly email: send the checks summary directly
+      # (Resend, the social drafts' channel; skipped without the secrets) and keep checks/ as a run artifact.
+      - name: Email the failed checks
+        if: failure() && steps.checks.outcome == 'failure'
+        run: python -m src.checks.notify
+        env:
+          PYTHONIOENCODING: utf-8
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SOCIAL_EMAIL_TO: ${{ secrets.SOCIAL_EMAIL_TO }}
+
+      - name: Upload the failed checks
+        if: failure() && steps.checks.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nfl-checks-${{ github.run_number }}
+          path: predictions/*/checks/
+          retention-days: 90
