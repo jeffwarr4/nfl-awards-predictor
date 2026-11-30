@@ -200,12 +200,14 @@ scoring and publishing; a FAIL blocks publishing, a WARN never does. Knobs are "
   `--skip-checks` is for local replays only. Tests: `tests/test_checks_*.py`; `tests/replay_pca.py` replays Week
   11 with (a) Week 10's stats and (b) Purdy removed from the team-record join, and both must FAIL.
 - The weekly summary reaches Jeff in the social-draft email (stinger-website reads `checks_latest.md`); on a FAIL
-  there's no draft, so the workflow emails it via `src/checks/notify.py` (Resend).
+  there's no draft, so stinger-website's social-drafts job finds the failed run by its "Board check failed"
+  annotations (`run_checks` prints them as `::error` lines; keep that title) and emails it. This repo has no
+  Resend secrets.
 
 ## Automation
 
 `.github/workflows/weekly-mvp.yml`: started Tuesdays 15:17 UTC, Sep–Feb, by the stinger-scheduler Cloudflare Worker (`stinger-website/scheduler`); its own cron (Tuesdays 17:17 UTC) is a late backup. Plus manual dispatch. Checks out
-stinger-assets as a sibling (`STINGER_ASSETS_DIR`), scores with `predict_current --no-publish`, fails if the board is empty, runs the board checks (`src.checks.run_checks`; a FAIL stops every later step and runs `src.checks.notify`, which needs the `RESEND_API_KEY` + `SOCIAL_EMAIL_TO` secrets), publishes with `--publish-only` (the
+stinger-assets as a sibling (`STINGER_ASSETS_DIR`), scores with `predict_current --no-publish`, fails if the board is empty, runs the board checks (`src.checks.run_checks`; a FAIL stops every later step and uploads `checks/` as an artifact; stinger-website emails the failure), publishes with `--publish-only` (the
 script also exits non-zero before overwriting the last good board), uploads CSV/PNG/TXT artifacts, and commits
 `predictions/` (plus `git add -f` of `.prev_board_mvp.csv`) with `[skip ci]`. Needs the `ANTHROPIC_API_KEY` secret for chips/captions.
 

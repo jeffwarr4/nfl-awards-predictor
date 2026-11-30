@@ -11,7 +11,7 @@
 #      PNGs, carousel caption; predictions/nfl_candidates.csv
 #   4. Fails loudly if the top-10 board is empty
 #   4b. Board checks (src/checks/): freshness, exclusion log, independent coverage. A FAIL stops
-#      everything after it (publish, reel, commit) and emails the summary; WARNs never block.
+#      everything after it (publish, reel, commit); stinger-website emails the failure. WARNs never block.
 #      Scoring (--no-publish), checks, then publishing (--publish-only) are separate steps.
 #   5. Renders the weekly reel (MP4 + narration script) and uploads the MP4 to the
 #      "reel-latest" release; both steps are continue-on-error
@@ -24,7 +24,6 @@
 # Secrets (repo Settings → Secrets → Actions):
 #   ANTHROPIC_API_KEY  — chips + caption + reel script; without it those steps are skipped
 #   STINGER_ASSETS_PAT — only if stinger-assets is private (uncomment below)
-#   RESEND_API_KEY, SOCIAL_EMAIL_TO — the failed-checks email (same values as stinger-website's); skipped without
 # ---------------------------------------------------------------
 
 name: Weekly NFL MVP Prediction
@@ -227,16 +226,9 @@ jobs:
             git push
           fi
 
-      # A FAIL means no board commit, so no social draft and no weekly email: send the checks summary directly
-      # (Resend, the social drafts' channel; skipped without the secrets) and keep checks/ as a run artifact.
-      - name: Email the failed checks
-        if: failure() && steps.checks.outcome == 'failure'
-        run: python -m src.checks.notify
-        env:
-          PYTHONIOENCODING: utf-8
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          SOCIAL_EMAIL_TO: ${{ secrets.SOCIAL_EMAIL_TO }}
-
+      # A FAIL means no board commit, so no social draft. stinger-website's social-drafts job finds this failed run
+      # (the checks step's "Board check failed" annotations) and emails it, so this repo needs no Resend secrets.
+      # Keep checks/ as a run artifact for the details.
       - name: Upload the failed checks
         if: failure() && steps.checks.outcome == 'failure'
         uses: actions/upload-artifact@v7
