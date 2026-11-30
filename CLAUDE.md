@@ -33,6 +33,10 @@ python -m src.Predictions.predict_current --season 2025 --through-week 4 --outdi
 python -m src.publish.render_graphics              # re-render from predictions/{year}/top10_mvp_latest.csv
 python -m src.publish.generate_chips               # likewise; generate_captions too
 python -m src.publish.render_reel [--outdir DIR] [--frames-only] [--no-script]   # weekly reel from a board folder
+python -m src.checks.run_checks [--outdir DIR] [--as-of YYYY-MM-DD]   # board checks on a scored board
+python -m src.Predictions.predict_current --publish-only   # publish a board --no-publish wrote, once checked
+python -m src.Predictions.predict_current --season 2026 --through-week 11 --outdir <scratch> --skip-checks  # local replay
+python -m tests.replay_pca --outdir <scratch>   # simulates stale data + a join miss; both must FAIL
 ```
 
 `mvp_winners.csv` is hand-maintained for recent seasons (2025 Stafford was added by hand); re-running the PFR
@@ -171,10 +175,39 @@ season's last regular-season board, run `python scripts/snapshot_board.py --fina
 `board_mvp_final.csv`, which the website's season archive pages read. Don't edit or delete the weekly or final files; they're the
 season history.
 
+**Board checks (`src/checks/`, Nov 2026).** Added after MLB's 2026 board missed Pete Crow-Armstrong (the eventual
+unanimous MVP) until Aug 5: an exclusion bug plus stale data that nothing noticed. Three checks run between
+scoring and publishing; a FAIL blocks publishing, a WARN never does. Knobs are "Board checks" in `config.py`.
+- `freshness.py`: the latest REG week whose last *scheduled* gameday is ≥ `FRESHNESS_MAX_LAG_DAYS` (1) before the
+  run must be in the stats with all its games (`FRESHNESS_SKIP_GAMES` for a canceled game), and the stats' sha256
+  must differ from the previous run's when a new week has finished since. WARN if ESPN shows more games than the
+  feed for most leaders (skipped on replays).
+- `exclusions.py`: `build_board` logs every drop through `ExclusionLog.drop` with reason, rule and threshold →
+  `checks/exclusions_latest.csv`. Configured: `position`, `min_team_game_share`, `manual` (`EXCLUDE_PLAYERS`),
+  `empty_feed_row` (nflverse's one empty no-id row a week). Anything else (`team_record_join_miss`,
+  `missing_player_id`, `missing_position`, `zero_team_games`) is a WARN, and a FAIL for a player on last week's
+  board; so is a last-week player gone from the feed. **A new filter in `build_board` must go through `log.drop`.**
+- `coverage.py`: the top 5 in passing yards, passing TDs, scrimmage yards and total TDs from ESPN's stats JSON
+  (independent of nflverse; Pro-Football-Reference returns 403 to scripts), 5 requests cached in
+  `data/raw/checks_cache/`. Matched by name + team, normalized name, `COVERAGE_ALIASES`, then last name + team
+  (uncertain: WARN). FAIL: excluded for an unconfigured reason or not in the feed at all. RULE (shown, never
+  blocks): a configured exclusion such as a TE. WARN: below `COVERAGE_WARN_RANK` (30 for the yardage and passing
+  stats; total TDs is presence-only, since goal-line backs rank low; rank 15 warned every week in a 23-week replay).
+  Source down or format changed: WARN and carry on.
+- Outputs in `predictions/{year}/checks/`: `checks_latest.json/.md`, `exclusions_latest.csv`, `pool_latest.csv`
+  (every eligible player ranked), `inputs_latest.json` (feed fingerprint + `previous_run`). `--publish-only`
+  refuses unless `checks_latest.json` is PASS/WARN for this exact board (through_week + updated_utc).
+  `--skip-checks` is for local replays only. Tests: `tests/test_checks_*.py`; `tests/replay_pca.py` replays Week
+  11 with (a) Week 10's stats and (b) Purdy removed from the team-record join, and both must FAIL.
+- The weekly summary reaches Jeff in the social-draft email (stinger-website reads `checks_latest.md`); on a FAIL
+  there's no draft, so stinger-website's social-drafts job finds the failed run by its "Board check failed"
+  annotations (`run_checks` prints them as `::error` lines; keep that title) and emails it. This repo has no
+  Resend secrets.
+
 ## Automation
 
 `.github/workflows/weekly-mvp.yml`: started Tuesdays 15:17 UTC, Sep–Feb, by the stinger-scheduler Cloudflare Worker (`stinger-website/scheduler`); its own cron (Tuesdays 17:17 UTC) is a late backup. Plus manual dispatch. Checks out
-stinger-assets as a sibling (`STINGER_ASSETS_DIR`), runs `predict_current`, fails if the board is empty (the
+stinger-assets as a sibling (`STINGER_ASSETS_DIR`), scores with `predict_current --no-publish`, fails if the board is empty, runs the board checks (`src.checks.run_checks`; a FAIL stops every later step and uploads `checks/` as an artifact; stinger-website emails the failure), publishes with `--publish-only` (the
 script also exits non-zero before overwriting the last good board), uploads CSV/PNG/TXT artifacts, and commits
 `predictions/` (plus `git add -f` of `.prev_board_mvp.csv`) with `[skip ci]`. Needs the `ANTHROPIC_API_KEY` secret for chips/captions.
 

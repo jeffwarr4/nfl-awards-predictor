@@ -116,3 +116,48 @@ REEL_FLAT_STATS = {"passer_rating": 5.0, "td_int": 1.0, "pass_ypg": 20.0, "total
 REEL_TEAM_SWING = 0.25
 # Players fans know by a short name: saying it counts as saying the full name (accents don't matter).
 REEL_NICKNAMES: dict = {}
+
+# ── Board checks (src/checks/) ────────────────────────────────────
+# Three guardrails run after scoring and before anything publishes (chips, graphics, commit, reel), added Nov 2026
+# after MLB's 2026 board missed Pete Crow-Armstrong (the eventual unanimous MVP) until Aug 5: an exclusion bug plus
+# stale data that nothing noticed. A FAIL stops the publish steps; WARNs are listed for review and never block.
+# Outputs: predictions/{season}/checks/ (checks_latest.json/.md, exclusions_latest.csv, pool_latest.csv,
+# inputs_latest.json). `predict_current --skip-checks` is for local replays only; the workflow never passes it.
+CHECKS_DIRNAME = "checks"                  # predictions/{season}/checks/
+CHECKS_CACHE   = DATA_RAW / "checks_cache"  # independent-source responses, one folder per fetch date (gitignored)
+
+# 1. Freshness: the latest week whose last scheduled game was at least this many days before the run must be in
+# the stats (a Tuesday run expects the week that ended Monday night). Schedule gamedays are fixed in advance, so
+# stale scores can't move the target. A canceled game that will never be played goes in FRESHNESS_SKIP_GAMES.
+FRESHNESS_MAX_LAG_DAYS     = 1
+FRESHNESS_SKIP_GAMES: tuple = ()           # nflverse game_ids, e.g. "2026_17_BUF_CIN"
+FRESHNESS_CROSSCHECK_GAMES = 1             # WARN if the independent source shows this many more games for most leaders
+
+# 2. Exclusions: every player dropped from the candidate pool is logged with the rule. Configured rules are
+# BOARD_POSITIONS, MIN_TEAM_GAME_SHARE and this list (player_id -> reason); anything else (a join miss, a
+# missing id) is flagged, and FAILs if the player was on last week's board.
+EXCLUDE_PLAYERS: dict = {}
+
+# 3. Coverage: top COVERAGE_TOP_N in each headline stat from a source independent of nflverse (ESPN's stats JSON;
+# Pro-Football-Reference returns 403 to scripts), matched to the model's pool. Missing and not excluded by a
+# configured rule = FAIL; ranked below COVERAGE_WARN_RANK = WARN. If the source is down or changed: WARN, carry on.
+COVERAGE_SOURCE_URL = ("https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byathlete"
+                       "?season={season}&seasontype=2&limit={limit}&sort={sort}:desc")
+COVERAGE_FETCH_LIMIT = 50                  # athletes per request; scrimmage yards = the rushing + receiving union
+COVERAGE_STATS = {                         # stat: (label, ESPN sort keys fetched, ESPN fields summed)
+    "passing_yards":   ("Passing yards",   ("passing.passingYards",),       ("passing.passingYards",)),
+    "passing_tds":     ("Passing TDs",     ("passing.passingTouchdowns",),  ("passing.passingTouchdowns",)),
+    "scrimmage_yards": ("Scrimmage yards", ("rushing.rushingYards", "receiving.receivingYards"),
+                        ("rushing.rushingYards", "receiving.receivingYards")),
+    "total_tds":       ("Total TDs",       ("scoring.totalTouchdowns",),    ("scoring.totalTouchdowns",)),
+}
+COVERAGE_TOP_N     = 5
+# WARN when a leader is in the pool but ranked below this, per stat; None = presence only (FAIL/RULE, never WARN).
+# Set Nov 2026 from 23 replay weeks (2025 Wk 4-18, 2026 Wk 4-11): rank 15 warned every week (7.7 a week; Dak sat
+# 16-20 all of 2025); off the 30-deep board for the yardage/passing stats and presence-only for total TDs
+# (goal-line backs: 27% of top-5 TD leaders rank 31+) warned in 8 of 23 weeks, 0.5 a week.
+COVERAGE_WARN_RANK = {"passing_yards": 30, "passing_tds": 30, "scrimmage_yards": 30, "total_tds": None}
+COVERAGE_ALIASES: dict = {}                # ESPN display name -> nflverse display name, for nicknames
+CHECKS_USER_AGENT  = "awards-checks/1.0 (python-requests; weekly, a few requests)"
+CHECKS_REQUEST_GAP_S = 1.0
+CHECKS_TIMEOUT_S     = 20
