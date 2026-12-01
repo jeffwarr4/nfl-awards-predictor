@@ -1,45 +1,45 @@
 {
   "sport": "nfl",
   "season": 2026,
-  "through_week": 11,
-  "stats_through": "Week 11",
+  "through_week": 12,
+  "stats_through": "Week 12",
   "story_type": "bubble_breakthrough",
-  "hook": "Into the top 10",
-  "reason": "Dak Prescott moved from No. 17 into the top 10",
+  "hook": "No. 20 → No. 10 in 4 weeks",
+  "reason": "Christian McCaffrey moved from No. 11 into the top 10",
   "player": {
-    "player_name": "Dak Prescott",
-    "team": "DAL",
-    "position": "QB",
-    "player_key": "dak_prescott_dal"
+    "player_name": "Christian McCaffrey",
+    "team": "SF",
+    "position": "RB",
+    "player_key": "christian_mccaffrey_sf"
   },
-  "prev_rank": 17,
+  "prev_rank": 11,
   "cur_rank": 10,
-  "season_ranks": "Week 6: not on the board, Week 7: No. 13, Week 8: No. 17, Week 9: No. 15, Week 10: No. 17",
+  "season_ranks": "Week 6: not on the board, Week 7: No. 19, Week 8: No. 20, Week 9: No. 17, Week 10: No. 11, Week 11: No. 11",
   "stat_chips": [
     {
-      "label": "DAL record",
-      "value": "3-5 → 5-6"
+      "label": "SF record",
+      "value": "6-1 → 10-1"
     },
     {
-      "label": "TD to INT ratio",
-      "value": "2.8 → 4.2"
+      "label": "Yds / game",
+      "value": "91.4 → 99.4"
     },
     {
-      "label": "Passer rating",
-      "value": "93.2 → 101.0"
+      "label": "Rush yds / game",
+      "value": "55.6 → 56.6"
     }
   ],
   "compare_week": 8,
-  "question": "Can Dak Prescott crack the top 5?",
+  "question": "Can McCaffrey crack the top 5?",
   "script_frame": {
-    "window": "the last three weeks (Week 8 to Week 11), his last three games",
-    "start_rank": 17,
-    "driver": "player",
-    "opener": "So what changed?",
+    "window": "the last four weeks (Week 8 to Week 12), his last four games",
+    "start_rank": 20,
+    "driver": "unclear",
+    "opener": "Here's why.",
     "crossed": [
-      "Bo Nix",
-      "Kirk Cousins",
-      "Caleb Williams"
+      "Tee Higgins",
+      "Deshaun Watson",
+      "Dak Prescott"
     ],
     "milestone": "top 5",
     "milestone_player": "Patrick Mahomes"
@@ -47,13 +47,13 @@
   "first_draft_problems": [],
   "rewritten": false,
   "captions": [],
-  "instagram_caption": "Can Dak Prescott crack the top 5? He went from No. 17 to No. 10 on our NFL MVP board in three weeks. Full board at stingercollectibles.com.",
+  "instagram_caption": "Can Christian McCaffrey crack the top 5? He climbed from No. 20 to No. 10 on our NFL MVP board in four weeks. Full board at stingercollectibles.com.",
   "hashtags": [
     "#StingerNFL",
-    "#DakPrescott",
     "#NFLMVP",
-    "#DallasCowboys",
-    "#MVPRace"
+    "#ChristianMcCaffrey",
+    "#FTTB",
+    "#NFLWeek12"
   ],
   "script_model": "claude-opus-5-5",
   "script_words": 46,
@@ -61,6 +61,6 @@
   "video": "reel_latest.mp4",
   "duration_s": 21,
   "release_tag": "reel-latest",
-  "release_asset": "nfl_reel_2026_wk11.mp4",
-  "updated_utc": "2026-11-24 22:56"
+  "release_asset": "nfl_reel_2026_wk12.mp4",
+  "updated_utc": "2026-12-01 15:19"
 }
