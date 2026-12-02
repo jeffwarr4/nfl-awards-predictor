@@ -1,7 +1,7 @@
 {
   "season": 2026,
   "through_week": 12,
-  "updated_utc": "2026-12-01 15:18",
+  "updated_utc": "2026-12-02 14:28",
   "replay": false,
   "rows": 12433,
   "players": 1874,
@@ -20,5 +20,10 @@
     "12": 16
   },
   "stats_sha256": "c637c541b2be5de441c81851efb02cd338b75363504a51d11a8a7fa5aa006235",
-  "previous_run": null
+  "previous_run": {
+    "through_week": 12,
+    "stats_sha256": "c637c541b2be5de441c81851efb02cd338b75363504a51d11a8a7fa5aa006235",
+    "rows": 12433,
+    "updated_utc": "2026-12-01 15:18"
+  }
 }

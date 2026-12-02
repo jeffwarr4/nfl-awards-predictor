@@ -1,11 +1,14 @@
 ## ✅ NFL board checks: PASS
-2026 Week 12, checked 2026-12-01 15:19 UTC (as of 2026-12-01)
+2026 Week 12, checked 2026-12-02 14:29 UTC (as of 2026-12-02)
 
 | Check | Status | Summary |
 |---|---|---|
-| Freshness | ✅ PASS | Stats through Week 12; schedule expects Week 12 (as of 2026-12-01, lag 1 d) |
+| Freshness | ✅ PASS | Stats through Week 12; schedule expects Week 12 (as of 2026-12-02, lag 1 d) |
 | Exclusions | ✅ PASS | 1,631 excluded (position 1,413, min_team_game_share 218, empty_feed_row 12); 0 unconfigured |
 | Coverage | ✅ PASS | 20 leaders: 20 OK |
+
+### Notes
+- Same stats as the last run (Week 12, 2026-12-01 15:18): a same-week rerun.
 
 ### Coverage (independent source: ESPN)
 
