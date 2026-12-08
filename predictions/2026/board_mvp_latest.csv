@@ -1,31 +1,31 @@
 player_key,rank,rank_delta,movement,player_name,team,position,model_score,games,team_games,win_pct,passer_rating,total_tds,td_int,total_yards,pass_ypg,rush_yards,season,through_week,updated_utc,player_id,chips,why_blurb
-brock_purdy_sf,1,0.0,–,Brock Purdy,SF,QB,0.999863,10,11,0.909,118.2,25,4.6,2846,262.4,222,2026,12,2026-12-02 14:28,00-0037834,Efficient passer | TD production | Winning team,118.2 rating with 25 TDs and 4.6 TD:INT ratio on a .909 win-percentage team.
-joe_burrow_cin,2,0.0,–,Joe Burrow,CIN,QB,0.99976,11,11,0.727,115.9,34,5.0,3355,294.2,119,2026,12,2026-12-02 14:28,00-0036442,Elite efficiency | High TD:INT ratio | Volume passer,"115.9 rating with 34 TDs, 5.0 TD:INT ratio, and 294.2 pass YPG on .727 winning team."
-jahmyr_gibbs_det,3,0.0,–,Jahmyr Gibbs,DET,RB,0.99975,11,11,0.727,,18,,1754,,1303,2026,12,2026-12-02 14:28,00-0039139,Workhorse back | Dual threat | Winning team,"18 TDs and 1,754 total yards on a .727 win-percentage team through 11 games."
-josh_allen_buf,4,0.0,–,Josh Allen,BUF,QB,0.998466,11,11,0.909,88.6,25,1.27,2942,237.1,333,2026,12,2026-12-02 14:28,00-0034857,,
-patrick_mahomes_kc,5,0.0,–,Patrick Mahomes,KC,QB,0.993532,11,11,0.727,105.5,23,5.5,2985,262.1,102,2026,12,2026-12-02 14:28,00-0033873,,
-trevor_lawrence_jax,6,1.0,↑1,Trevor Lawrence,JAX,QB,0.990838,11,11,0.727,105.0,23,3.14,2957,258.5,114,2026,12,2026-12-02 14:28,00-0036971,,
-jared_goff_det,7,-1.0,↓1,Jared Goff,DET,QB,0.990683,11,11,0.727,106.4,22,4.2,3077,275.4,45,2026,12,2026-12-02 14:28,00-0033106,,
-james_cook_buf,8,0.0,–,James Cook,BUF,RB,0.988973,11,11,0.909,,11,,1298,,1177,2026,12,2026-12-02 14:28,00-0037248,,
-jaxon_smith_njigba_sea,9,0.0,–,Jaxon Smith-Njigba,SEA,WR,0.97234,11,11,0.545,,11,,1388,,29,2026,12,2026-12-02 14:28,00-0038543,,
-christian_mccaffrey_sf,10,1.0,↑1,Christian McCaffrey,SF,RB,0.934878,11,11,0.909,,15,,1093,,623,2026,12,2026-12-02 14:28,00-0033280,,
-dak_prescott_dal,11,-1.0,↓1,Dak Prescott,DAL,QB,0.923545,12,12,0.417,101.6,30,3.86,3477,278.3,137,2026,12,2026-12-02 14:28,00-0033077,,30 TDs and 101.6 rating outweighed by 5-7 record and .417 win percentage
-caleb_williams_chi,12,6.0,↑6,Caleb Williams,CHI,QB,0.851319,8,11,0.818,97.7,14,2.0,2243,259.0,171,2026,12,2026-12-02 14:28,00-0039918,,"14 TDs and 2,243 passing yards trail Goff's 22 TDs and 3,077"
-cj_stroud_hou,13,4.0,↑4,C.J. Stroud,HOU,QB,0.850784,11,11,0.455,103.6,25,6.0,3176,272.9,174,2026,12,2026-12-02 14:28,00-0039163,,25 TDs and 103.6 rating can't overcome 5-6 record; Goff's team at .727
-matthew_stafford_la,14,1.0,↑1,Matthew Stafford,LA,QB,0.808514,11,11,0.636,91.4,19,1.73,2780,251.2,17,2026,12,2026-12-02 14:28,00-0026498,,7-4 record trails top-10 QBs; 19 TDs and 251.2 YPG solid but not elite
-chuba_hubbard_car,15,12.0,↑12,Chuba Hubbard,CAR,RB,0.784893,11,11,0.545,,14,,1298,,1029,2026,12,2026-12-02 14:28,00-0036555,,"14 TDs and 1,298 yards solid, but .545 win rate trails McCaffrey's .909"
-drake_maye_ne,16,0.0,–,Drake Maye,NE,QB,0.7217,10,11,0.545,97.0,21,1.64,2560,233.0,230,2026,12,2026-12-02 14:28,00-0039851,,
-jordan_love_gb,17,-3.0,↓3,Jordan Love,GB,QB,0.718868,11,11,0.545,94.4,23,2.33,3066,276.0,30,2026,12,2026-12-02 14:28,00-0036264,,
-bo_nix_den,18,-6.0,↓6,Bo Nix,DEN,QB,0.631885,11,11,0.727,79.0,14,1.71,2252,193.1,128,2026,12,2026-12-02 14:28,00-0039732,,
-kenneth_walker_iii_kc,19,-6.0,↓6,Kenneth Walker III,KC,RB,0.603619,8,11,0.727,,11,,1044,,872,2026,12,2026-12-02 14:28,00-0038134,,
-amon_ra_st_brown_det,20,-1.0,↓1,Amon-Ra St. Brown,DET,WR,0.59774,11,11,0.727,,8,,947,,9,2026,12,2026-12-02 14:28,00-0036963,,
-dandre_swift_chi,21,7.0,↑7,D'Andre Swift,CHI,RB,0.59041,11,11,0.818,,12,,959,,692,2026,12,2026-12-02 14:28,00-0036275,,
-kirk_cousins_min,22,-1.0,↓1,Kirk Cousins,MIN,QB,0.553811,12,12,0.5,93.6,25,2.09,2984,247.3,16,2026,12,2026-12-02 14:28,00-0029604,,
-bryce_young_car,23,7.0,↑7,Bryce Young,CAR,QB,0.543737,11,11,0.545,94.4,21,2.86,3001,268.6,46,2026,12,2026-12-02 14:28,00-0039150,,
-bijan_robinson_atl,24,5.0,↑5,Bijan Robinson,ATL,RB,0.462546,11,11,0.273,,8,,1390,,1102,2026,12,2026-12-02 14:28,00-0038542,,
-deshaun_watson_cle,25,-3.0,↓3,Deshaun Watson,CLE,QB,0.438209,10,11,0.545,89.9,10,2.0,2680,238.8,292,2026,12,2026-12-02 14:28,00-0033537,,
-jamarr_chase_cin,26,-6.0,↓6,Ja'Marr Chase,CIN,WR,0.437924,11,11,0.727,,7,,924,,0,2026,12,2026-12-02 14:28,00-0036900,,
-jaylen_warren_pit,27,-3.0,↓3,Jaylen Warren,PIT,RB,0.384995,11,11,0.636,,3,,1114,,793,2026,12,2026-12-02 14:28,00-0037228,,
-ceedee_lamb_dal,28,-5.0,↓5,CeeDee Lamb,DAL,WR,0.36564,12,12,0.417,,9,,1236,,-6,2026,12,2026-12-02 14:28,00-0036358,,
-jayden_daniels_was,29,,NEW,Jayden Daniels,WAS,QB,0.305758,9,11,0.455,93.3,12,3.33,2310,216.4,362,2026,12,2026-12-02 14:28,00-0039910,,
-christian_watson_gb,30,-4.0,↓4,Christian Watson,GB,WR,0.24953,11,11,0.545,,8,,981,,0,2026,12,2026-12-02 14:28,00-0038124,,
+brock_purdy_sf,1,0.0,–,Brock Purdy,SF,QB,0.999944,11,12,0.917,120.6,29,5.4,3164,266.5,232,2026,13,2026-12-08 15:18,00-0037834,Elite efficiency | High TD:INT ratio | Winning team QB,"120.6 rating, 5.4 TD:INT ratio, and .917 team win percentage lead MVP case."
+jahmyr_gibbs_det,2,1.0,↑1,Jahmyr Gibbs,DET,RB,0.999672,12,12,0.75,,19,,1879,,1337,2026,13,2026-12-08 15:18,00-0039139,Workhorse back | Dual threat | Winning team,"19 TDs and 1,879 total yards on a .750 win-rate team drives MVP case."
+joe_burrow_cin,3,-1.0,↓1,Joe Burrow,CIN,QB,0.998387,12,12,0.667,110.5,34,4.29,3661,295.2,119,2026,13,2026-12-08 15:18,00-0036442,Efficient passer | High-volume scorer | Winning team,110.5 rating with 34 TDs and 4.3 TD:INT ratio on a .667 win% team.
+josh_allen_buf,4,0.0,–,Josh Allen,BUF,QB,0.997718,12,12,0.833,88.5,27,1.33,3229,235.4,403,2026,13,2026-12-08 15:18,00-0034857,,
+patrick_mahomes_kc,5,0.0,–,Patrick Mahomes,KC,QB,0.993986,12,12,0.75,101.5,23,3.67,3326,266.5,128,2026,13,2026-12-08 15:18,00-0033873,,
+jared_goff_det,6,1.0,↑1,Jared Goff,DET,QB,0.992648,12,12,0.75,106.3,23,4.4,3345,273.9,55,2026,13,2026-12-08 15:18,00-0033106,,
+james_cook_buf,7,1.0,↑1,James Cook,BUF,RB,0.964433,12,12,0.833,,12,,1361,,1230,2026,13,2026-12-08 15:18,00-0037248,,
+christian_mccaffrey_sf,8,2.0,↑2,Christian McCaffrey,SF,RB,0.958968,12,12,0.917,,16,,1231,,718,2026,13,2026-12-08 15:18,00-0033280,,
+trevor_lawrence_jax,9,-3.0,↓3,Trevor Lawrence,JAX,QB,0.952283,12,12,0.667,96.9,24,2.2,3152,249.3,160,2026,13,2026-12-08 15:18,00-0036971,,
+jaxon_smith_njigba_sea,10,-1.0,↓1,Jaxon Smith-Njigba,SEA,WR,0.948589,12,12,0.583,,11,,1420,,29,2026,13,2026-12-08 15:18,00-0038543,,
+caleb_williams_chi,11,1.0,↑1,Caleb Williams,CHI,QB,0.904098,9,12,0.833,98.2,17,2.5,2475,256.2,169,2026,13,2026-12-08 15:18,00-0039918,,17 total TDs trail Lawrence's 24; missed 3 games limits volume
+bo_nix_den,12,6.0,↑6,Bo Nix,DEN,QB,0.830332,12,12,0.75,83.9,17,2.14,2511,198.5,129,2026,13,2026-12-08 15:18,00-0039732,,7 fewer TDs and 51 fewer pass yards per game than Lawrence
+dak_prescott_dal,13,-2.0,↓2,Dak Prescott,DAL,QB,0.825226,13,13,0.385,100.0,31,3.11,3691,271.8,158,2026,13,2026-12-08 15:18,00-0033077,,Team's 5-8 record limits MVP case despite 100.0 rating and 31 TDs
+jordan_love_gb,14,3.0,↑3,Jordan Love,GB,QB,0.818765,12,12,0.583,96.1,26,2.4,3410,281.7,30,2026,13,2026-12-08 15:18,00-0036264,,7-5 record trails Lawrence's 8-4 despite similar efficiency metrics
+cj_stroud_hou,15,-2.0,↓2,C.J. Stroud,HOU,QB,0.734171,12,12,0.417,101.4,26,5.0,3417,270.0,177,2026,13,2026-12-08 15:18,00-0039163,,5-7 record keeps him out despite better rating and TD:INT than Lawrence
+kirk_cousins_min,16,6.0,↑6,Kirk Cousins,MIN,QB,0.713566,13,13,0.538,94.3,27,2.08,3370,257.7,20,2026,13,2026-12-08 15:18,00-0029604,,
+kenneth_walker_iii_kc,17,2.0,↑2,Kenneth Walker III,KC,RB,0.627702,9,12,0.75,,12,,1144,,932,2026,13,2026-12-08 15:18,00-0038134,,
+chuba_hubbard_car,18,-3.0,↓3,Chuba Hubbard,CAR,RB,0.62037,12,12,0.5,,14,,1390,,1080,2026,13,2026-12-08 15:18,00-0036555,,
+matthew_stafford_la,19,-5.0,↓5,Matthew Stafford,LA,QB,0.608981,12,12,0.583,91.5,20,1.82,2918,240.8,29,2026,13,2026-12-08 15:18,00-0026498,,
+drake_maye_ne,20,-4.0,↓4,Drake Maye,NE,QB,0.596953,10,12,0.583,97.0,21,1.64,2560,233.0,230,2026,13,2026-12-08 15:18,00-0039851,,
+amon_ra_st_brown_det,21,-1.0,↓1,Amon-Ra St. Brown,DET,WR,0.566536,12,12,0.75,,8,,1008,,9,2026,13,2026-12-08 15:18,00-0036963,,
+jamarr_chase_cin,22,4.0,↑4,Ja'Marr Chase,CIN,WR,0.498462,12,12,0.667,,7,,1096,,0,2026,13,2026-12-08 15:18,00-0036900,,
+dandre_swift_chi,23,-2.0,↓2,D'Andre Swift,CHI,RB,0.486673,12,12,0.833,,12,,994,,727,2026,13,2026-12-08 15:18,00-0036275,,
+jaylen_warren_pit,24,3.0,↑3,Jaylen Warren,PIT,RB,0.408198,12,12,0.667,,3,,1201,,856,2026,13,2026-12-08 15:18,00-0037228,,
+bryce_young_car,25,-2.0,↓2,Bryce Young,CAR,QB,0.400701,12,12,0.5,94.7,23,3.14,3256,267.5,46,2026,13,2026-12-08 15:18,00-0039150,,
+christian_watson_gb,26,4.0,↑4,Christian Watson,GB,WR,0.364073,12,12,0.583,,9,,1084,,0,2026,13,2026-12-08 15:18,00-0038124,,
+deshaun_watson_cle,27,-2.0,↓2,Deshaun Watson,CLE,QB,0.337268,10,12,0.583,89.9,10,2.0,2680,238.8,292,2026,13,2026-12-08 15:18,00-0033537,,
+ceedee_lamb_dal,28,0.0,–,CeeDee Lamb,DAL,WR,0.331403,13,13,0.385,,10,,1335,,-6,2026,13,2026-12-08 15:18,00-0036358,,
+bijan_robinson_atl,29,-5.0,↓5,Bijan Robinson,ATL,RB,0.318666,12,12,0.25,,8,,1482,,1120,2026,13,2026-12-08 15:18,00-0038542,,
+matthew_golden_gb,30,,NEW,Matthew Golden,GB,WR,0.231,12,12,0.583,,6,,1034,,6,2026,13,2026-12-08 15:18,00-0040667,,

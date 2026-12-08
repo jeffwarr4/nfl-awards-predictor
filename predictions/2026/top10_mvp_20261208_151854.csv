@@ -1,0 +1,11 @@
+player_key,rank,rank_delta,movement,player_name,team,position,model_score,games,team_games,win_pct,passer_rating,total_tds,td_int,total_yards,pass_ypg,rush_yards,season,through_week,updated_utc,player_id
+brock_purdy_sf,1,0,–,Brock Purdy,SF,QB,0.999944,11,12,0.917,120.6,29,5.4,3164,266.5,232,2026,13,2026-12-08 15:18,00-0037834
+jahmyr_gibbs_det,2,1,↑1,Jahmyr Gibbs,DET,RB,0.999672,12,12,0.75,,19,,1879,,1337,2026,13,2026-12-08 15:18,00-0039139
+joe_burrow_cin,3,-1,↓1,Joe Burrow,CIN,QB,0.998387,12,12,0.667,110.5,34,4.29,3661,295.2,119,2026,13,2026-12-08 15:18,00-0036442
+josh_allen_buf,4,0,–,Josh Allen,BUF,QB,0.997718,12,12,0.833,88.5,27,1.33,3229,235.4,403,2026,13,2026-12-08 15:18,00-0034857
+patrick_mahomes_kc,5,0,–,Patrick Mahomes,KC,QB,0.993986,12,12,0.75,101.5,23,3.67,3326,266.5,128,2026,13,2026-12-08 15:18,00-0033873
+jared_goff_det,6,1,↑1,Jared Goff,DET,QB,0.992648,12,12,0.75,106.3,23,4.4,3345,273.9,55,2026,13,2026-12-08 15:18,00-0033106
+james_cook_buf,7,1,↑1,James Cook,BUF,RB,0.964433,12,12,0.833,,12,,1361,,1230,2026,13,2026-12-08 15:18,00-0037248
+christian_mccaffrey_sf,8,2,↑2,Christian McCaffrey,SF,RB,0.958968,12,12,0.917,,16,,1231,,718,2026,13,2026-12-08 15:18,00-0033280
+trevor_lawrence_jax,9,-3,↓3,Trevor Lawrence,JAX,QB,0.952283,12,12,0.667,96.9,24,2.2,3152,249.3,160,2026,13,2026-12-08 15:18,00-0036971
+jaxon_smith_njigba_sea,10,-1,↓1,Jaxon Smith-Njigba,SEA,WR,0.948589,12,12,0.583,,11,,1420,,29,2026,13,2026-12-08 15:18,00-0038543

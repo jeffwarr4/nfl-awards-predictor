@@ -1,31 +1,31 @@
 sport,player_name,team,player_key
 NFL,Brock Purdy,SF,brock_purdy_sf
-NFL,Joe Burrow,CIN,joe_burrow_cin
 NFL,Jahmyr Gibbs,DET,jahmyr_gibbs_det
+NFL,Joe Burrow,CIN,joe_burrow_cin
 NFL,Josh Allen,BUF,josh_allen_buf
 NFL,Patrick Mahomes,KC,patrick_mahomes_kc
-NFL,Trevor Lawrence,JAX,trevor_lawrence_jax
 NFL,Jared Goff,DET,jared_goff_det
 NFL,James Cook,BUF,james_cook_buf
-NFL,Jaxon Smith-Njigba,SEA,jaxon_smith_njigba_sea
 NFL,Christian McCaffrey,SF,christian_mccaffrey_sf
-NFL,Dak Prescott,DAL,dak_prescott_dal
+NFL,Trevor Lawrence,JAX,trevor_lawrence_jax
+NFL,Jaxon Smith-Njigba,SEA,jaxon_smith_njigba_sea
 NFL,Caleb Williams,CHI,caleb_williams_chi
-NFL,C.J. Stroud,HOU,cj_stroud_hou
-NFL,Matthew Stafford,LA,matthew_stafford_la
-NFL,Chuba Hubbard,CAR,chuba_hubbard_car
-NFL,Drake Maye,NE,drake_maye_ne
-NFL,Jordan Love,GB,jordan_love_gb
 NFL,Bo Nix,DEN,bo_nix_den
-NFL,Kenneth Walker III,KC,kenneth_walker_iii_kc
-NFL,Amon-Ra St. Brown,DET,amon_ra_st_brown_det
-NFL,D'Andre Swift,CHI,dandre_swift_chi
+NFL,Dak Prescott,DAL,dak_prescott_dal
+NFL,Jordan Love,GB,jordan_love_gb
+NFL,C.J. Stroud,HOU,cj_stroud_hou
 NFL,Kirk Cousins,MIN,kirk_cousins_min
-NFL,Bryce Young,CAR,bryce_young_car
-NFL,Bijan Robinson,ATL,bijan_robinson_atl
-NFL,Deshaun Watson,CLE,deshaun_watson_cle
+NFL,Kenneth Walker III,KC,kenneth_walker_iii_kc
+NFL,Chuba Hubbard,CAR,chuba_hubbard_car
+NFL,Matthew Stafford,LA,matthew_stafford_la
+NFL,Drake Maye,NE,drake_maye_ne
+NFL,Amon-Ra St. Brown,DET,amon_ra_st_brown_det
 NFL,Ja'Marr Chase,CIN,jamarr_chase_cin
+NFL,D'Andre Swift,CHI,dandre_swift_chi
 NFL,Jaylen Warren,PIT,jaylen_warren_pit
-NFL,CeeDee Lamb,DAL,ceedee_lamb_dal
-NFL,Jayden Daniels,WAS,jayden_daniels_was
+NFL,Bryce Young,CAR,bryce_young_car
 NFL,Christian Watson,GB,christian_watson_gb
+NFL,Deshaun Watson,CLE,deshaun_watson_cle
+NFL,CeeDee Lamb,DAL,ceedee_lamb_dal
+NFL,Bijan Robinson,ATL,bijan_robinson_atl
+NFL,Matthew Golden,GB,matthew_golden_gb
