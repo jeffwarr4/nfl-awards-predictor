@@ -1,0 +1,57 @@
+{
+  "sport": "nfl",
+  "season": 2026,
+  "through_week": 13,
+  "stats_through": "Week 13",
+  "story_type": "hold_no1",
+  "hook": "4 straight weeks at No. 1",
+  "reason": "Week 13 replacement for the auto-picked profile_no1 reel, with Jeff's hand-written script. Purdy has been No. 1 on four straight boards (Weeks 10-13; Jeff's draft said three). TD:INT 4.0 on the Week 10 board, 5.4 now. Gibbs No. 2 this week (No. 3 in Weeks 11-12); the ankle is Jeff's note, not board data.",
+  "player": {
+    "player_name": "Brock Purdy",
+    "team": "SF",
+    "position": "QB",
+    "player_key": "brock_purdy_sf"
+  },
+  "prev_rank": 1,
+  "cur_rank": 1,
+  "season_ranks": "Week 6: No. 1, Week 7: No. 3, Week 8: No. 2, Week 9: No. 2, Week 10: No. 1, Week 11: No. 1, Week 12: No. 1",
+  "stat_chips": [
+    {
+      "label": "SF record",
+      "value": "8-1 → 11-1"
+    },
+    {
+      "label": "TD to INT ratio",
+      "value": "4.0 → 5.4"
+    },
+    {
+      "label": "Passer rating",
+      "value": "115.2 → 120.6"
+    }
+  ],
+  "compare_week": 10,
+  "question": "Can anyone catch Brock Purdy?",
+  "script_frame": null,
+  "first_draft_problems": null,
+  "rewritten": null,
+  "captions": [],
+  "instagram_caption": "Can anyone catch Brock Purdy? He's held No. 1 on our NFL MVP board for four straight weeks, and No. 2 Jahmyr Gibbs is dealing with an ankle injury. Full board at stingercollectibles.com.",
+  "hashtags": [
+    "#StingerNFL",
+    "#BrockPurdy",
+    "#NFLMVP",
+    "#FTTB",
+    "#MVPRace"
+  ],
+  "script_model": "hand-written",
+  "script_words": 47,
+  "warnings": [
+    "the hook beat is 13 words; keep it to 10 or fewer",
+    "say the hook the way a fan would, as one sentence with a verb and bare numbers: \"Jack Eichel jumped from 15 to 5 in one week.\" (no \"No.\", no colon)"
+  ],
+  "video": "reel_purdy_four_weeks.mp4",
+  "duration_s": 21,
+  "release_tag": "reel-latest",
+  "release_asset": "nfl_reel_purdy_four_weeks_2026_wk13.mp4",
+  "updated_utc": "2026-12-09 00:53"
+}
