@@ -1,0 +1,19 @@
+{
+  "name": "purdy_four_weeks",
+  "story_type": "hold_no1",
+  "player_name": "Brock Purdy",
+  "prev_rank": 1,
+  "hook": "4 straight weeks at No. 1",
+  "note": "Week 13 replacement for the auto-picked profile_no1 reel, with Jeff's hand-written script. Purdy has been No. 1 on four straight boards (Weeks 10-13; Jeff's draft said three). TD:INT 4.0 on the Week 10 board, 5.4 now. Gibbs No. 2 this week (No. 3 in Weeks 11-12); the ankle is Jeff's note, not board data.",
+  "script": {
+    "beats": [
+      {"scene": "hook", "text": "Brock Purdy has held No. 1 on our board for four straight weeks."},
+      {"scene": "proof", "text": "Here's why. He's throwing more than five touchdowns for every interception, up from four three weeks ago."},
+      {"scene": "context", "text": "Jahmyr Gibbs is No. 2, but that ankle is the big question."},
+      {"scene": "ask", "text": "Can anyone catch Brock Purdy?"}
+    ],
+    "question": "Can anyone catch Brock Purdy?",
+    "instagram_caption": "Can anyone catch Brock Purdy? He's held No. 1 on our NFL MVP board for four straight weeks, and No. 2 Jahmyr Gibbs is dealing with an ankle injury.",
+    "hashtags": ["#StingerNFL", "#BrockPurdy", "#NFLMVP", "#FTTB", "#MVPRace"]
+  }
+}
