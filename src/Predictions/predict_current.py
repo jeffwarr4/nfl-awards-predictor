@@ -59,6 +59,10 @@ COUNTING_COLS = [
     "receiving_yards", "receiving_tds", "receiving_epa",
 ]
 
+# Trailing columns of board_mvp_latest.csv only (after chips, why_blurb): src/tiers.py. model_logit is internal
+# (tiers' dark-horse rule, the reel's closeness); it's never shown.
+TIER_COLS = ["tier", "dark_horse", "model_logit"]
+
 # Columns written to top10_mvp_latest.csv, in order (the Sheet import contract).
 # board_mvp_latest.csv uses the same columns.
 BOARD_COLS = [
@@ -193,10 +197,11 @@ def feed_fingerprint(weekly: pd.DataFrame, totals: pd.DataFrame) -> dict:
 
 
 def build_board(season: int, through_week: int | None = None, log: ExclusionLog | None = None,
-                info: dict | None = None) -> tuple[pd.DataFrame, int]:
+                info: dict | None = None, model=None) -> tuple[pd.DataFrame, int]:
     """All eligible QB/RB/WR, scored and ranked. Returns (board, through_week).
     Every player dropped on the way is recorded in `log` (src/checks/exclusions.py), with the rule;
-    `info` gets the feed fingerprint for the freshness check."""
+    `info` gets the feed fingerprint for the freshness check. `model` defaults to the shipped
+    models/nfl_mvp_{MODEL_TARGET}.joblib; scripts/tier_backtest.py passes leave-one-season-out models."""
     log = log if log is not None else ExclusionLog()
     weekly = load_weekly(season, through_week)
     if weekly.empty:
@@ -232,8 +237,11 @@ def build_board(season: int, through_week: int | None = None, log: ExclusionLog 
         return pd.DataFrame(), week
 
     scored = add_derived_features(project_to_pace(players))
-    model = load(model_path(MODEL_TARGET))
-    players = players.assign(model_score=model.predict_proba(feature_matrix(scored, FEATURES))[:, 1])
+    model = model if model is not None else load(model_path(MODEL_TARGET))
+    X = feature_matrix(scored, FEATURES)
+    # model_logit: the same score as log-odds (decision_function), unrounded. The probabilities pile up at 0.99+,
+    # so tiers (src/tiers.py) and closeness use the logit; neither is ever shown as a number.
+    players = players.assign(model_score=model.predict_proba(X)[:, 1], model_logit=model.decision_function(X))
 
     # Display stats are actual season-to-date values, not the pace projection.
     actual = add_derived_features(players)
@@ -291,6 +299,24 @@ def roll_prev_snapshot(latest_path: Path, prev_path: Path, week: int) -> bool:
         latest[["player_id", "player_key", "rank", "through_week"]].to_csv(prev_path, index=False)
         return True
     return False
+
+
+def add_tiers(deep: pd.DataFrame, outdir: Path, week: int) -> pd.DataFrame:
+    """tier (rank bands, config.TIER_RANKS), dark_horse (src/tiers.dark_horses) and model_logit, as the board's
+    trailing columns. Dark horses compare with this season's weekly boards (board_mvp_wkNN.csv) in outdir; boards
+    from before model_logit existed fall back to the log-odds of their 6-decimal model_score."""
+    from src.publish.reel_story import load_history
+    from src.tiers import assign_tiers, dark_horses
+    deep = deep.copy()
+    deep["model_logit"] = deep["model_logit"].round(4)
+    deep["tier"] = assign_tiers(deep)
+    hist = load_history(outdir, week)
+    if not hist.empty:
+        p = hist["model_score"].clip(upper=1 - 5e-7)
+        fallback = np.log(p / (1 - p))
+        hist["model_logit"] = hist["model_logit"].fillna(fallback) if "model_logit" in hist.columns else fallback
+    deep["dark_horse"] = dark_horses(deep, deep["tier"], hist, week)
+    return deep
 
 
 def write_candidates(board: pd.DataFrame, path: Path) -> None:
@@ -364,8 +390,8 @@ def run(season: int = CURRENT_YEAR, through_week: int | None = None,
     # Before the first 30-deep board exists, roll from the old top-10 file.
     if roll_prev_snapshot(board_latest if board_latest.exists() else latest, prev, week):
         legacy_prev.unlink(missing_ok=True)
-    deep = add_movement(deep, prev, legacy_prev)[BOARD_COLS]
-    top = deep.head(TOP_N)
+    deep = add_tiers(add_movement(deep, prev, legacy_prev), outdir, week)[BOARD_COLS + TIER_COLS]
+    top = deep.head(TOP_N)[BOARD_COLS]          # the legacy Sheet's contract: BOARD_COLS only
 
     ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     for df, stem, path in ((top, "top10_mvp", latest), (deep, "board_mvp", board_latest)):
@@ -419,7 +445,8 @@ def publish_only(season: int = CURRENT_YEAR, outdir: Path | None = None, reel: b
         g = gate(outdir)
         if g.status == "FAIL":
             raise SystemExit("ERROR: not publishing. " + " ".join(m["text"] for m in g.messages))
-    deep = pd.read_csv(outdir / "board_mvp_latest.csv", dtype={"player_id": str})[BOARD_COLS]
+    saved = pd.read_csv(outdir / "board_mvp_latest.csv", dtype={"player_id": str})
+    deep = saved[BOARD_COLS + [c for c in TIER_COLS if c in saved.columns]]
     print(f"Publishing {season} Week {int(deep['through_week'].iloc[0])} ({len(deep)} deep) from {outdir}")
     publish_stage(outdir, season, deep, reel)
 
@@ -436,10 +463,11 @@ def publish_outputs(deep: pd.DataFrame, outdir: Path, season: int, week: int) ->
     # The website's NFL page reads the board straight from GitHub, so it carries the chips and Whys too
     whys = dict(zip(chip_df["player_key"], chip_df["Why"]))
     chips = dict(zip(chip_df["player_key"], chip_df["Chip"].fillna("")))
-    deep.assign(chips=deep["player_key"].map(chips).fillna(""),
-                why_blurb=deep["player_key"].map(whys).fillna("")).to_csv(
+    out = deep.assign(chips=deep["player_key"].map(chips).fillna(""),
+                      why_blurb=deep["player_key"].map(whys).fillna(""))
+    out[BOARD_COLS + ["chips", "why_blurb"] + [c for c in TIER_COLS if c in out.columns]].to_csv(
         outdir / "board_mvp_latest.csv", index=False)
-    render_board(deep.head(TOP_N), chip_df, gfx, season, week)
+    render_board(deep, chip_df, gfx, season, week)
     # The bubble slide is secondary: a failure there must not cost the main board's caption.
     try:
         render_bubble_graphic(deep, chip_df, gfx, season, week)

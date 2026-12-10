@@ -14,3 +14,6 @@ predictions/*/reel/frames*/
 
 # Board checks: independent-source responses (src/checks/coverage.py)
 data/raw/checks_cache/
+
+# Tier backtest replay rows (scripts/tier_backtest.py; ~50k rows, rebuilt on demand)
+data/processed/tier_backtest_rows.csv

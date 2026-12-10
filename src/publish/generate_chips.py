@@ -1,7 +1,8 @@
 """
 Generate the "Chip" (3 pipe-separated tags) and "Why" (one-line rationale) for
-the top-3 players on the NFL MVP board, plus a short Why (no chip) for the
-"On the Bubble" ranks (config.BUBBLE_RANKS), using the Claude API.
+the Front Runners on the NFL MVP board (ranks 1-5), plus a short Why (no chip) for the
+"On the Bubble" ranks (config.BUBBLE_RANKS), using the Claude API. Every answer goes
+through the shared language check (src/publish/language.py): one rewrite, then a warning.
 
 Port of mlb-awards-predictor/src/generate_chips.py.
 
@@ -26,17 +27,19 @@ from pathlib import Path
 
 import pandas as pd
 
-from config import BUBBLE_RANKS, CURRENT_PRED_DIR, TOP_N
+from config import BUBBLE_RANKS, CURRENT_PRED_DIR, TIER_RANKS, TOP_N
+from src.publish.language import probability_language
 from src.publish.stats import stat_line
 
 # Haiku: fast, cheap, no thinking blocks, reliable at strict JSON for 3-word tags.
 CLAUDE_MODEL = "claude-haiku-4-5-20251001"
 
-CHIP_SYSTEM_PROMPT = """You generate two short labels for NFL awards-prediction graphics: a "Chip" and a "Why".
+CHIP_SYSTEM_PROMPT = """You generate two short labels for STINGER's NFL MVP board ("Whose numbers look like an MVP's?"): a "Chip" and a "Why". The board shows whose numbers look like past MVP vote-getters, grouped in tiers (Front Runners, In the Conversation, On the Bubble). It is not a prediction.
 
 Rules:
 - "chip": exactly 3 short tags (1-3 words each), separated by " | ". Each tag names a distinct statistical strength (e.g. "Efficient passer", "Ball security", "Dual threat", "Workhorse back", "Winning team").
-- "why": one sentence, under 100 characters, giving the stat-driven reason for the player's rank. No fluff, no adjectives that aren't backed by a stat in the input.
+- "why": one sentence, under 100 characters, giving the stat-driven reason his numbers look like a past MVP front-runner's. No fluff, no adjectives that aren't backed by a stat in the input.
+- Never say or imply who will win: no "will win", "predict", "projected winner", "favorite", "lock", "our pick", and no probability, %, odds, chances or betting language. A completion percentage is fine; win % is not (say the record).
 - Base every word ONLY on the stats given in the user message. Never invent, infer, or assume a stat that wasn't provided.
 - Tags describe skill/performance, not identity — don't put the player's name, team, or rank number in the chip itself.
 - Output ONLY valid JSON in exactly this shape, nothing else, no markdown fences, no preamble:
@@ -45,14 +48,14 @@ Rules:
 
 BUBBLE_WHY_MAX = 75   # two wrapped lines on the narrowest bubble label plate (330 px)
 
-BUBBLE_SYSTEM_PROMPT = f"""You write a one-line "Why" for players ranked just outside the top 10 of an NFL MVP prediction board ("On the Bubble").
+BUBBLE_SYSTEM_PROMPT = f"""You write a one-line "Why" for players On the Bubble of STINGER's NFL MVP board (ranks 11-15): their numbers are close to the profile of past MVP vote-getters, not there yet. The board is not a prediction.
 
 Rules:
 - At most {BUBBLE_WHY_MAX} characters, including spaces. Shorter is better. No ending period.
 - Stats only: use ONLY the numbers given in the user message. Never invent, infer, or assume a stat.
-- When the stats show it, say what is keeping the player out of the top 10 (e.g. team record, TD total). You may use the comparison player (the lowest-ranked top-10 player at the same position), but only when it makes the point clearer; if the player's own numbers tell the story better (e.g. a strong record or a standout stat), use those instead.
+- When the stats show it, say what keeps his numbers out of In the Conversation, the top 10 (e.g. team record, TD total). You may use the comparison player (the lowest-ranked top-10 player at the same position), but only when it makes the point clearer; if the player's own numbers tell the story better (e.g. a strong record or a standout stat), use those instead.
 - Never use this player's own name, first or last; the graphic already shows it. Never mention a rank number (no "#10"). Refer to the comparison player by last name only.
-- No hype adjectives.
+- No hype adjectives. Never say or imply who will win: no "will win", "predict", "favorite", "lock", "our pick", and no probability, %, odds or chances.
 - Output ONLY valid JSON in exactly this shape, nothing else, no markdown fences, no preamble:
 {{"why": "Short line"}}"""
 
@@ -65,7 +68,7 @@ def _record(player: pd.Series) -> str:
 
 def build_user_message(player: pd.Series) -> str:
     return (f"Player: {player['player_name']} ({player['team']}, {player['position']})\n"
-            f"Rank: #{int(player['rank'])} in our model's NFL MVP prediction\n"
+            f"On our board: No. {int(player['rank'])}, a Front Runner (numbers like past MVP front-runners)\n"
             f"Games: {int(player['games'])} of {int(player['team_games'])} team games\n"
             f"Stats: {stat_line(player)}")
 
@@ -90,6 +93,13 @@ def generate_chip_for_player(client, player: pd.Series, retries: int = 2) -> dic
             if block is None:
                 raise ValueError("No text block in response")
             data = _parse_json(block.text)
+            hits = probability_language(f"{data['chip']} {data['why']}")
+            if hits and attempt < retries:
+                message = (f"{build_user_message(player)}\n\nYour last answer used words we never use: "
+                           f"{', '.join(sorted(set(hits)))}. Rewrite it without them.")
+                continue
+            if hits:
+                print(f"  [WARN] Chip language for {player.get('player_name', '?')}: {', '.join(sorted(set(hits)))}")
             return {"chip": data["chip"], "why": data["why"]}
         except Exception as e:
             if attempt == retries:
@@ -142,6 +152,16 @@ def generate_bubble_why(client, player: pd.Series, comp: pd.Series | None, retri
                                    f'"{why}". Rewrite it in {BUBBLE_WHY_MAX} characters or fewer.')
         except Exception as e:
             print(f"  ! Bubble Why rewrite failed for {player.get('player_name', '?')}: {e}")
+    hits = probability_language(why)
+    if hits:
+        try:
+            why = _ask_why(client, f"{message}\n\nYour last answer used words we never use: "
+                                   f"{', '.join(sorted(set(hits)))}. Rewrite it without them, in "
+                                   f"{BUBBLE_WHY_MAX} characters or fewer.")
+        except Exception as e:
+            print(f"  ! Bubble Why language rewrite failed for {player.get('player_name', '?')}: {e}")
+        if probability_language(why):
+            print(f"  [WARN] Bubble Why language for {player.get('player_name', '?')}: {why}")
     if len(why) > BUBBLE_WHY_MAX:
         why = why[:BUBBLE_WHY_MAX - 1].rstrip(" ,;·-") + "…"
     return why
@@ -156,8 +176,8 @@ def comparison_player(board: pd.DataFrame, player: pd.Series) -> pd.Series | Non
     return pick.iloc[-1] if not pick.empty else None
 
 
-def generate_chips(board: pd.DataFrame, outdir: Path, top_n: int = 3) -> pd.DataFrame:
-    """Chips + Why for the top_n players, Why only for ranks BUBBLE_RANKS.
+def generate_chips(board: pd.DataFrame, outdir: Path, top_n: int = TIER_RANKS["front_runner"][1]) -> pd.DataFrame:
+    """Chips + Why for the Front Runners (top_n), Why only for ranks BUBBLE_RANKS (On the Bubble).
     Returns (player_key, Chip, Why); empty if no API key."""
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("[WARN] ANTHROPIC_API_KEY not set — chip generation skipped")
