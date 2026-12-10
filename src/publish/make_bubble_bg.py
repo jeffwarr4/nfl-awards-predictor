@@ -66,7 +66,7 @@ def pill(img, text, cy, size=30):
     d.text((bx + (bw - tw) // 2 - bb[0], by + (bh - th) // 2 - bb[1]), text, font=f, fill=BLACK)
 pill(bg, "ON THE BUBBLE", 243)
 d = ImageDraw.Draw(bg)
-sub = "RANKS 11–15 · KNOCKING ON THE DOOR"
+sub = "RANKS 11–15 · CLOSE TO THE VOTE-GETTER PROFILE"
 f = font("bc_semi", 24); bb = d.textbbox((0, 0), sub, font=f)
 d.text((W // 2 - (bb[2] - bb[0]) // 2, 274), sub, font=f, fill=WHITE, stroke_width=2, stroke_fill=BLACK)
 
@@ -189,7 +189,7 @@ for s, (_, p) in zip(SLOTS, board.iterrows()):
     for i, wt in enumerate(lines):
         d.text((cx - tw(wt) // 2, lb[1] + 66 + i * 21), wt, font=wf, fill=GOLD)
 f1, f2 = font("oswald", 24), font("bc_med", 16)
-for t, fnt, col, y in (("STATS THROUGH WEEK 7", f1, GOLD, FOOTER["cy"] - 14), ("Bubble size = closeness to the top 10", f2, GREY, FOOTER["cy"] + 20)):
+for t, fnt, col, y in (("STATS THROUGH WEEK 7", f1, GOLD, FOOTER["cy"] - 14), ("Close to the vote-getter profile, not there yet", f2, GREY, FOOTER["cy"] + 20)):
     bb = d.textbbox((0, 0), t, font=fnt); d.text((FOOTER["cx"] - (bb[2] - bb[0]) // 2, y), t, font=fnt, fill=col, stroke_width=1 if fnt is f1 else 0, stroke_fill=BLACK)
 canvas.convert("RGB").save(OUT / "bubble_preview_wk7.png")
 print("ok", [ (s["rank"], s["d"]) for s in SLOTS])

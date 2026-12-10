@@ -33,11 +33,12 @@ from typing import List, Optional
 import pandas as pd
 
 from config import (
-    REEL_ASK_MAX_WORDS, REEL_FLAT_STATS, REEL_HOOK_MAX_WORDS, REEL_MODEL, REEL_NICKNAMES,
+    REEL_ASK_MAX_WORDS, REEL_FLAT_STATS, REEL_HOOK_MAX_WORDS, REEL_HOOK_MAX_WORDS_PAIR, REEL_MODEL, REEL_NICKNAMES,
     REEL_PROOF_MAX_WORDS, REEL_SCENES, REEL_TEAM_SWING, REEL_WORDS, REEL_WPS,
 )
 from src.publish.generate_captions import TEAM_HASHTAGS
 from src.publish.generate_chips import _record
+from src.publish.language import FORBIDDEN, STAT_PCT, WIN_PCT, probability_language  # noqa: F401 (re-exported)
 from src.publish.reel_story import Story
 from src.publish.stats import RATE_COLS, REEL_LABELS as STAT_LABELS, format_stat, per_game, stat_line
 
@@ -48,6 +49,9 @@ _OPENER_RE = {o: re.compile(p, re.IGNORECASE) for o, p in zip(PROOF_OPENERS, [
     r"\bso,? what changed\b", r"\bhere'?s why\b", r"\bthe reason\s*\?", r"\bwhat happened\s*\?"])}
 QUESTION_MAX_WORDS = 10
 NO1_STORIES = ("new_no1", "back_to_no1", "profile_no1")
+# Stories about the top of the board: the context may name No. 1 (leader_allowed)
+LEADER_STORIES = NO1_STORIES + ("case_for", "head_to_head", "tier_change")
+PAIR_STORIES = ("head_to_head", "what_if")         # two names or a scenario: REEL_HOOK_MAX_WORDS_PAIR
 
 # ── Sport-specific: records, the rates that say "his own numbers moved", names, facts ────────────
 SPORT = "NFL"
@@ -110,8 +114,10 @@ SPORT_FACTS = ("Team records are W-L (e.g. 9-1); say them as given, and don't ca
 # carry small negative weights only because they overlap the other passing terms, so they aren't mentioned.
 MODEL_NOTE = ("How our model ranks NFL MVP candidates: it learned from past MVP voting, so quarterbacks start with "
               "a big edge. For a quarterback, team winning counts the most, then rushing yards (a dual threat gets "
-              "a boost), passing efficiency, touchdowns and volume. Stats are projected to a full 17-game season, "
-              "so a missed game doesn't sink a player.")
+              "a boost), passing efficiency, touchdowns and volume. Stats are projected to a full 17-game season "
+              "by his team's games, so a game he misses counts as a zero. Our board shows whose numbers look like "
+              "past MVP vote-getters, in tiers: Front Runners (No. 1-5), In the Conversation (No. 6-10), On the "
+              "Bubble (No. 11-15). It is not a prediction: voters weigh things the numbers don't.")
 
 APPROVED_TAGS = ("#NFL #NFLMVP #MVPRace #MVPWatch #NFLStats #NFL{year} #NFLWeek{week} "
                  "#FootballTwitter #NFLFootball #StingerNFL #StingerSports")
@@ -119,34 +125,7 @@ OPENER_OFFSET = 1                                   # PROOF_OPENERS rotation, pe
 STINGER_TAG = "#StingerNFL"
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-# A percentage is fine when it's a shooting/completion/strikeout/save stat ("60% from the field", "a 68%
-# completion rate", "K%"); those spans are removed before FORBIDDEN runs. Anything else with % or "percent" is
-# treated as a probability, and win % is always out (say the record instead).
-STAT_PCT = re.compile(
-    r"\d+(?:\.\d+)?\s*(?:%|percent)\s+(?:from (?:the field|the floor|three|deep|downtown|the line|beyond the arc)"
-    r"|on (?:threes|3s|free throws|his shots|his passes)|shooting|of his (?:passes|shots|throws|attempts)"
-    r"|(?:completion|save)s?(?:\s+(?:percentage|rate))?|strikeouts?|K\b)"
-    r"|\b(?:shooting|shoots|shot|hitting|hits|making|completing|completes|completed|converting)\s+(?:a |at |just |over |under |nearly |about )?"
-    r"\d+(?:\.\d+)?\s*(?:%|percent)"
-    r"|\b(?:field[- ]goal|three[- ]point|3-point|free[- ]throw|completion|shooting|save|strikeout|FG|3P|3PT|FT|Comp|K|SV)\s*"
-    r"(?:%|percentage|percent)",
-    re.IGNORECASE,
-)
-
-# Probability, odds, betting and win-% words. Word-bounded so "better" or "between" don't trip it.
-FORBIDDEN = re.compile(
-    r"%|\bpercent|\bprobab|\bodds\b|\bchances?\b|\blikel(y|ihood)\b|\bfavou?rites?\b|\bbet(s|ting)?\b"
-    r"|\bwager|\bparlay|\bsportsbook|\bline(s)? (move|movement)|\blongshot|\block\b|\bpayout",
-    re.IGNORECASE,
-)
-WIN_PCT = re.compile(r"\bwin(?:ning)?\s*(?:%|percent|percentage|pct)", re.IGNORECASE)
-
-
-def probability_language(text: str) -> List[str]:
-    """Probability / odds / betting / win-% words in text, after allowing stat percentages."""
-    hits = [m.group(0) for m in WIN_PCT.finditer(text)]
-    hits += [m.group(0) for m in FORBIDDEN.finditer(STAT_PCT.sub(" ", WIN_PCT.sub(" ", text)))]
-    return hits
+# FORBIDDEN, STAT_PCT and probability_language live in src/publish/language.py (shared with chips and captions).
 
 
 # Stock phrases and warm-ups that cost seconds and don't say anything. Checked in the spoken beats only.
@@ -182,6 +161,8 @@ SCENE_NOTES = {
 
 SYSTEM_PROMPT = """You write the weekly voiceover script for STINGER's {sport} {mvp} reel: a 20-second vertical video that tells ONE story from our model's {sport} {mvp} board. Jeff, who runs STINGER, records it in Instagram over the video, sometimes ad-libbing.
 
+What the board is: "Whose numbers look like an {mvp}'s?" It shows whose numbers look like past {mvp} vote-getters, in tiers: Front Runners (No. 1-5), In the Conversation (No. 6-10), On the Bubble (No. 11-15). It is NOT a prediction: voters weigh things the numbers don't (narrative, big moments, position). Use this vocabulary: "his numbers look like past {mvp} front-runners'", "a Front Runner", "in the conversation", "dark horse", "the strongest statistical case". Attribute every claim to our board or his numbers ("our board has him...", "his numbers..."); never give an opinion of your own.
+
 Write for speaking aloud: full sentences that flow into each other, never fragments or a list. Contractions. Say "our model", never "my model". Round numbers the way a person says them ("twenty-eight points", "nearly thirteen boards" for 12.6). No greeting, no hype words, no puns, no exclamation marks. Never use stock phrases: "here's what jumped out", "I'll be honest", "let's", "you won't believe", "check out", "make sure to".
 
 Four beats, one per scene, {lo}-{hi} words in total:
@@ -197,11 +178,18 @@ Four beats, one per scene, {lo}-{hi} words in total:
 
 3. context (about {ctx} words): the gap to the milestone in the user message (the top 10, the top 5, No. 1, or the player directly ahead), e.g. "Five spots from our top five, and Mahomes is the one to catch." Never repeat the rank from the hook. Don't name the board leader unless the user message says the milestone is No. 1.
 
-4. ask ({ask_max} words or fewer): one yes/no or two-way question about that milestone, ending with "?" ("Can Dak crack the top 5?", "Giannis or Wemby: who finishes higher?"). Nothing after it. No website, link or "full board".
+4. ask ({ask_max} words or fewer): one yes/no or two-way question about that milestone, ending with "?" ("Can Dak crack the top 5?", "Giannis or Wemby: who finishes higher?"). Never open-ended ("Can anyone catch him?", "Who stops him?"). Nothing after it. No website, link or "full board".
+
+The user message gives the story type and a STORY NOTE for it. For these types, the note replaces the "move" in the beats above:
+- tier_change: he joined (or left) our Front Runners this week. Hook: name him and the tier.
+- dark_horse: his numbers rose the most over three weeks among No. 6-10 on our board. Hook: name him as our dark horse.
+- case_for: why his numbers look like past {mvp} front-runners' at this point of the season; the proof compares two of his numbers with what past front-runners had. Never "the case he wins".
+- head_to_head: the closest race on our board between two players. Hook: both names. Proof: one number that favors each. Context: what separates them on our board. Ask: two-way ("Purdy or Gibbs: who finishes No. 1?").
+- what_if: a scenario our board can measure, stated as an "if" ("If Jahmyr Gibbs misses two games, he drops out of our Front Runners."). Never say whether it will happen or how bad an injury is. Context: who moves up.
 
 One time period for the whole script. The user message gives it ("in three weeks", "his last three games", "since Week 8"). Use it in the hook, and anchor every number to it. Never write "then", "since" or "now" without saying when in the same sentence ("since Week 8", "three weeks ago").
 
-Facts: use ONLY the facts in the user message; never invent a stat, game, injury, streak or standing. {sport_facts} Never show or imply a probability: no win %, "percent chance", "odds", "chance", "likely", "favorite", "lock", or betting language.
+Facts: use ONLY the facts in the user message; never invent a stat, game, injury, streak or standing. {sport_facts} Never say or imply who will win, and never show or imply a probability: no "will win", "predict", "projected winner", "our pick", win %, "percent chance", "odds", "chance", "likely", "favorite", "lock", or betting language. Never say a model score or a gap between scores.
 
 Season context: if the user message gives his rank by week, use it only as given. A "back_to_no1" story means he held No. 1 earlier this season and has taken it back; never call him new to No. 1.
 
@@ -216,6 +204,21 @@ Example 2, a production-driven climb (NFL):
   proof:   "Here's why. His last three games: twelve touchdowns, two Dallas wins, and his season rating up from 93 to 101."
   context: "Five spots from our top five, and Mahomes is the one to catch."
   ask:     "Can Dak crack the top 5?"
+Example 3, tier_change (NFL):
+  hook:    "Jahmyr Gibbs just joined our Front Runners."
+  proof:   "Here's why. Nineteen touchdowns and nearly a hundred sixty yards a game, with Detroit at 9-3."
+  context: "He's the only running back in that group, with four quarterbacks around him."
+  ask:     "Can Gibbs stay a Front Runner through December?"
+Example 4, head_to_head (NFL):
+  hook:    "Brock Purdy or Jahmyr Gibbs? It's our closest race."
+  proof:   "Purdy throws more than five touchdowns per pick; Gibbs gives Detroit almost a hundred sixty yards a game."
+  context: "Our board has them closer than anyone else at the top."
+  ask:     "Purdy or Gibbs: who finishes No. 1?"
+Example 5, case_for (NFL):
+  hook:    "Brock Purdy's numbers look like an MVP front-runner's."
+  proof:   "His 120 passer rating beats the 107 past front-runners had at this point, and his 5.4 TD to INT ratio beats their 4.4."
+  context: "That's why he's held the top of our board for four weeks."
+  ask:     "Is Purdy your MVP right now?"
 
 Also write:
 - question: the comment question as on-screen text, {q_max} words or fewer, ending with "?".
@@ -302,7 +305,7 @@ def milestone(story: Story, board: pd.DataFrame) -> dict:
 
 def leader_allowed(story: Story) -> bool:
     """The No. 1's name may be in the context when the story is about No. 1 or he's No. 2-3 (No. 1 is the milestone)."""
-    return story.story_type in NO1_STORIES or int(story.cur_rank) <= 3
+    return story.story_type in LEADER_STORIES or int(story.cur_rank) <= 3
 
 
 def driver(p: pd.Series, then: Optional[pd.Series], start_rank: Optional[int]) -> dict:
@@ -494,9 +497,22 @@ def fallback_question(story: Story, board: Optional[pd.DataFrame] = None) -> str
     """Used when there's no script, or the model's ending still isn't a question after the rewrite: about the
     milestone ("Can Dak crack the top 5?", "Can Giannis catch Luka?")."""
     n = spoken_name(story.player)
-    if story.story_type in NO1_STORIES:
+    t = story.story_type
+    if t == "head_to_head" and story.rival is not None:
+        what = "No. 1" if int(story.cur_rank) == 1 else "higher"
+        return f"{short_name(story.player)} or {short_name(story.rival)}: who finishes {what}?"
+    if t == "tier_change":
+        return (f"Can {n} stay a Front Runner?" if story.extra.get("direction") == "join"
+                else f"Can {n} get back into the Front Runners?")
+    if t == "dark_horse":
+        return f"Is {n} a real dark horse?"
+    if t == "what_if":
+        return f"Would that knock {n} out of the race?"
+    if t == "case_for" and int(story.cur_rank) != 1:
+        return f"Do {short_name(story.player)}'s numbers look like an {MVP}'s?"
+    if t in NO1_STORIES or t == "case_for":
         return f"Is {n} your {MVP} right now?"
-    if story.story_type == "top5_drop":
+    if t == "top5_drop":
         return f"Is {n} out of the {MVP} race?"
     if board is None:
         return f"Is {n} a real {MVP} contender?"
@@ -506,6 +522,51 @@ def fallback_question(story: Story, board: Optional[pd.DataFrame] = None) -> str
     if m["kind"] == "top":
         return f"Can {n} crack the top {m['target']}?"
     return f"Is {n} a real {MVP} contender?"
+
+
+_AUX = re.compile(r"^(?:can|will|is|does|do|could|should|would|has|have|did|are|was|were)\b", re.IGNORECASE)
+_OPEN = re.compile(r"\b(?:anyone|anybody|someone|somebody|anything|everyone|who else)\b", re.IGNORECASE)
+
+
+def two_way(question: str) -> bool:
+    """Either/or ("X or Y: who finishes higher?") or yes/no ("Can X stay a Front Runner?"); not open-ended
+    ("Can anyone catch X?", "Who stops him?")."""
+    q = question.strip()
+    if _OPEN.search(q):
+        return False
+    return " or " in q.lower() or bool(_AUX.match(q))
+
+
+def story_note(story: Story) -> List[str]:
+    """The facts a tier-era story is built on (the story's extra; see render_reel.make_reel)."""
+    t, p, x = story.story_type, story.player, story.extra
+    if t == "tier_change":
+        if x.get("direction") == "join":
+            return [f"STORY NOTE: {p['player_name']} joined our Front Runners (No. 1-5) this week: No. {story.cur_rank}, "
+                    + (f"was No. {story.prev_rank} last week." if story.prev_rank else "new to our top 30.")]
+        return [f"STORY NOTE: {p['player_name']} left our Front Runners this week: No. {story.prev_rank} -> No. {story.cur_rank}."]
+    if t == "dark_horse":
+        return [f"STORY NOTE: {p['player_name']} is our dark horse: his numbers rose the most over the last three weeks "
+                f"among No. 6-10 on our board (No. {story.cur_rank} now). Explain the rise with the per-game numbers below."]
+    if t == "case_for" and x.get("case"):
+        comp = "; ".join(f"{c['label']} {c['his']:.1f} vs {c['past']:.1f} for past front-runners" for c in x["case"])
+        return [f"STORY NOTE: the case for {p['player_name']} (No. {story.cur_rank}, a Front Runner): two of his "
+                f"numbers next to the median past top-3 {MVP} finisher at this point of the season, same position: "
+                f"{comp}. Never 'the case he wins'."]
+    if t == "head_to_head" and story.rival is not None:
+        r = story.rival
+        sep = "; ".join(f"{c['label']}: {p['player_name']} {c['a']:.1f}, {r['player_name']} {c['b']:.1f} (favors "
+                        f"{p['player_name'] if c['leader'] == 'a' else r['player_name']})" for c in x.get("pair", []))
+        return [f"STORY NOTE: head to head, the closest race on our board ({story.reason}): No. {story.cur_rank} "
+                f"{p['player_name']} ({team_record(p)}) vs No. {int(r['rank'])} {r['player_name']} ({team_record(r)}). "
+                f"What separates them: {sep}. Never say a score or a gap."]
+    if t == "what_if" and x.get("what_if"):
+        w = x["what_if"]
+        return [f"STORY NOTE: WHAT IF ({w['label']}). Our board with that scenario applied: {p['player_name']} goes from "
+                f"No. {w['rank_now']} to " + (f"No. {w['rank_if']}" if w.get("rank_if") else "off our board")
+                + (f"; moving up past him: {', '.join(w['passed'])}" if w.get("passed") else "")
+                + f". How the board measures it: {w['how']}. State it as an 'if'; never say whether it will happen."]
+    return []
 
 
 # ── The user message ─────────────────────────────────────────────────────────────────────────
@@ -571,6 +632,9 @@ def build_message(story: Story, board: pd.DataFrame, cards: List[tuple], season:
         lines.append(f"Strength tags: {p['chips']}")
     if isinstance(p.get("why_blurb"), str) and p["why_blurb"].strip():
         lines.append(f"One-line why: {p['why_blurb']}")
+    note = story_note(story)
+    if note:
+        lines += [""] + note
     lines += ["", "THE STORY FRAME (build the script on this):"] + frame_lines(story, frame)
     if then is not None:
         lines += [""] + then_now_lines(p, then, week)
@@ -657,8 +721,9 @@ def problems(data: dict, story: Optional[Story] = None, board: Optional[pd.DataF
         out.append(f"the four beats total {n} words; they must total {REEL_WORDS[0]}-{REEL_WORDS[1]}")
     by_scene = {b.get("scene"): b.get("text", "") for b in beats}
     hook = by_scene.get("hook", "")
-    if len(hook.split()) > REEL_HOOK_MAX_WORDS:
-        out.append(f"the hook beat is {len(hook.split())} words; keep it to {REEL_HOOK_MAX_WORDS} or fewer")
+    hook_max = REEL_HOOK_MAX_WORDS_PAIR if story is not None and story.story_type in PAIR_STORIES else REEL_HOOK_MAX_WORDS
+    if len(hook.split()) > hook_max:
+        out.append(f"the hook beat is {len(hook.split())} words; keep it to {hook_max} or fewer")
     proof = by_scene.get("proof", "")
     if len(proof.split()) > REEL_PROOF_MAX_WORDS:
         out.append(f"the proof beat is {len(proof.split())} words; cut it to {REEL_PROOF_MAX_WORDS} or fewer "
@@ -677,6 +742,10 @@ def problems(data: dict, story: Optional[Story] = None, board: Optional[pd.DataF
     q = data.get("question", "").strip()
     if not q.endswith("?") or len(q.split()) > QUESTION_MAX_WORDS:
         out.append(f"question: one question, {QUESTION_MAX_WORDS} words or fewer, ending with \"?\"")
+    for label, text in (("question", q), ("the ask", beats[-1].get("text", "") if beats else "")):
+        if text and not two_way(text):
+            out.append(f'{label} must be either/or ("Purdy or Gibbs: who finishes No. 1?") or yes/no ("Can Gibbs '
+                       f'stay a Front Runner?"), never open-ended: "{text}"')
     loose = [s for b in beats for s in unanchored_time(b.get("text", ""))]
     if loose:
         out.append("say when in every sentence with then/since/now (e.g. \"since Week 8\", \"three weeks ago\"): "
@@ -692,8 +761,16 @@ def problems(data: dict, story: Optional[Story] = None, board: Optional[pd.DataF
         out += opener_problems(by_scene.get("proof", ""), frame.get("opener"))
     if len(data.get("hashtags") or []) != 5:
         out.append("exactly 5 hashtags")
+    if story is not None and story.story_type == "what_if":
+        if not re.search(r"\bwhat if\b|\bif\b", data.get("instagram_caption", ""), re.IGNORECASE):
+            out.append('the caption must state the scenario as an "if" ("What if Jahmyr Gibbs misses two games?")')
+        if not re.search(r"\bif\b", by_scene.get("hook", ""), re.IGNORECASE):
+            out.append('the hook states the scenario as an "if" ("If Jahmyr Gibbs misses two games, ...")')
     if story is not None:
         out += name_problems(by_scene, story.player)
+        if story.rival is not None:
+            out += [w.replace("his full name", "the other player's full name").replace("must name him", "must name both players")
+                    for w in name_problems(by_scene, story.rival)]
         if board is not None:
             ranks = (frame or {}).get("ranks") or {r for r in (story.prev_rank, story.cur_rank) if r}
             out += context_problems(by_scene.get("context", ""), story, board, ranks)

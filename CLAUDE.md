@@ -37,6 +37,9 @@ python -m src.checks.run_checks [--outdir DIR] [--as-of YYYY-MM-DD]   # board ch
 python -m src.Predictions.predict_current --publish-only   # publish a board --no-publish wrote, once checked
 python -m src.Predictions.predict_current --season 2026 --through-week 11 --outdir <scratch> --skip-checks  # local replay
 python -m tests.replay_pca --outdir <scratch>   # simulates stale data + a join miss; both must FAIL
+python -m scripts.tier_backtest [--rebuild]     # tier scorecard vs past MVP voting -> docs/tier-backtest.md
+python -m src.publish.render_reel --what-if "player=Jahmyr Gibbs,miss_games=2"   # manual what-if reel
+python -m src.publish.render_reel --story <story_*.json>   # one-off; story_type numbers_vs_narrative for [YOUR TAKE]
 ```
 
 `mvp_winners.csv` is hand-maintained for recent seasons (2025 Stafford was added by hand); re-running the PFR
@@ -87,6 +90,21 @@ the two-slide carousel). `.prev_board_mvp.csv` (30 rows) is the movement baselin
 when `through_week` advances, so a same-week rerun keeps last week's arrows. Deleting it resets every row to NEW.
 Until it first exists, the old 10-row `.prev_top10_mvp.csv` is read instead (and deleted on the first roll).
 
+**Positioning and tiers (Dec 2026).** The board shows whose numbers look like past MVP vote-getters ("Whose numbers
+look like an MVP's?"), never who will win: voter sentiment sits outside the data (2025: the model had Maye No. 1 and
+Stafford No. 3; Stafford won). Tiers are rank bands (`TIER_RANKS`): Front Runners 1-5, In the Conversation 6-10, On
+the Bubble 11-15; score cutoffs were tried first and put 5-10 players in Front Runners. `src/tiers.py` adds trailing
+`tier`, `dark_horse` and `model_logit` (the score as log-odds, internal only) columns to `board_mvp_latest.csv`
+(`top10_mvp_latest.csv` keeps `BOARD_COLS`). Dark horse: the biggest 3-week log-odds rise among ranks 6-10
+(`DARK_HORSE_*`, plus `DARK_HORSE_OVERRIDES`), at most one; there is no attention measure. `scripts/tier_backtest.py`
+(`python -m scripts.tier_backtest [--rebuild]`) replays 2010-2025 in season with leave-one-season-out models and
+writes the honest scorecard `docs/tier-backtest.md` plus the front-runner profile. The main board is laid out by
+tier (five hero cards, five Conversation rows, an On the Bubble teaser, a "Not a prediction" footer). **Language:**
+`src/publish/language.py` (`probability_language`) is the one check for chips, captions and reel scripts: no "will
+win", "predict", "projected winner", "our pick", "favorite", "lock", probability, %, odds, chances or betting words
+(stat percentages and the footer's "not a prediction" / "projected to a 17-game pace" are allowed); a hit gets one
+rewrite, then a warning. Opinion is never generated; it's Jeff's [YOUR TAKE] beat only.
+
 **On the Bubble slide.** `render_bubble_graphic` pastes circular headshots for `BUBBLE_RANKS` into
 `MVP Bubble NFL.png`, composites `MVP Bubble NFL overlay.png` (rings, gloss) over them, then draws badges and
 labels. All geometry comes from `assets/bubble_slots.json`. `src/publish/make_bubble_bg.py` regenerates the
@@ -114,9 +132,20 @@ viewers in the hook (NHL: ~6 of 27 s watched), so there are four scenes, `REEL_S
 context 13–16 / ask 16–20. Frame 0 already shows the hook text, headshot, name and last week's rank (no fade-ins),
 and the rank flips to this week's by 0.8 s. The reel ends on a comment question, not a spoken URL (the URL is small
 on screen and ends the Instagram caption).
-- `reel_story.pick_story` (pure; `tests/test_reel_story.py`, run `python -m pytest tests/`) takes the first match:
-  new No. 1, biggest climber into the top 5, 11+ into the top 10, biggest drop by a former top-5 player, else a
-  profile of No. 1 (always on the first board, when everyone is NEW). Players are matched by `player_id`. A No. 1
+- `reel_story.pick_story` (pure; `tests/test_reel_story.py`, run `python -m pytest tests/`) takes the first match
+  (Dec 2026, tier era): tier_change (a player joins or leaves the Front Runners), new No. 1, movers (a climb of 2+
+  within the Front Runners, 11+ into the top 10 = "into the conversation", a drop of 3+ within the Front Runners;
+  from `REEL_LATE_SEASON_WEEK` on only moves of `REEL_LATE_MIN_MOVE`+), dark_horse, case_for (a Front Runner's two
+  per-game stats vs the median past top-3 finisher at this point: `data/processed/frontrunner_profile.csv`), then
+  head_to_head (the closest race among the Front Runners by log-odds gap, internal only; No. 1 vs No. 2 unless No. 2
+  vs No. 3 is under `REEL_H2H_GAP_RATIO` of it). Rotation: a type isn't used two weeks running unless it's a tier
+  change or a new No. 1 (`reel_meta.json` keeps `story_history`). The first board of a season is case_for No. 1.
+  Manual stories: `--what-if "player=…,miss_games=N[,team_record=W-L]"` (`src/publish/what_if.py`: a missed game
+  counts as a zero against the 17-game pace, because pace is projected by team games; the scenario board goes only to
+  `reel/reel_<name>_scenario.csv`) and `--story` files with `story_type: "numbers_vs_narrative"` (`voter_fact`; a
+  template outline with a [YOUR TAKE] beat Jeff records, never written by the generator, and a fact check against
+  `mvp_winners.csv`). Every render writes `reel_cover.png` (frame 0, with the tier pill) and a posting checklist
+  (set the cover; tag fan accounts from `FAN_ACCOUNTS`). Players are matched by `player_id`. A No. 1
   who held the spot on an earlier weekly board (`board_mvp_wkNN.csv`) is "back on top", not new; the script also gets
   the featured player's rank on each earlier weekly board (`load_history`, `rank_history`). Weeks 6–9 of 2026 were
   backfilled from git (each week's last board; Week 6 is the 10-row top 10, from before the 30-deep board). Hooks are

@@ -221,121 +221,137 @@ def draw_movement(draw, x: int, y: int, movement: str, size: int) -> int:
 
 
 # ─────────────────────────────────────────────────────────────────
-# LAYOUT
+# LAYOUT (Dec 2026: tiers; "Whose numbers look like an MVP's?")
 # ─────────────────────────────────────────────────────────────────
-#   y=0–220    header band (background)
-#   y=222      week badge
-#   y=262–850  top-3 cards (360 px columns)
-#   y=884–1332 compact rows: 2 columns × 4 rows (ranks 4–7 left, 8–10 right + footer)
+#   y=0–220     header band (background: STINGER MVP WATCH)
+#   y=222       week badge, then the tagline
+#   y=318       FRONT RUNNERS label; y=342–806 five hero cards (ranks 1–5, 216 px columns)
+#   y=786       IN THE CONVERSATION label; y=818–1154 compact rows, 2 columns × 3 (ranks 6–10, then an
+#               On the Bubble teaser naming ranks 11–15)
+#   y=1182–1336 footer: stats through, model line ("Not a prediction")
+TAGLINE      = "WHOSE NUMBERS LOOK LIKE AN MVP'S?"
+FOOTER_MODEL = ("Model: nflverse stats projected to a 17-game pace, compared with past MVP vote-getters. "
+                "Not a prediction.")
+FR_LABEL_Y   = 318
+CARD_TOP     = 342
+CARD_COL_W   = IMG_W // 5
+CARD_CX      = [CARD_COL_W // 2 + i * CARD_COL_W for i in range(5)]
+_HS_W        = 206
+_LOGO_SZ     = 112
+_BADGE_R     = 18
+_NAME_H      = 40
+_META_H      = 24
+_CHIP_H      = 26
+_CELL_H      = 54
+CONV_LABEL_Y = 786
 
-CARD_TOP   = 262
-CARD_COL_W = IMG_W // 3
-CARD_CX    = [180, 540, 900]
-_HS_W      = 300
-_LOGO_SZ   = 190
-_BADGE_R   = 24
-_NAME_H    = 46
-_META_H    = 26
-_CHIP_H    = 30
-_CELL_H    = 56
-_CELL_COLS = 2
-
-_ROW_TOP   = 884
+_ROW_TOP   = 818
 _ROW_H     = 112
 _ROW_PAD   = 16
 _ROW_GAP   = 16
 _ROW_W     = (IMG_W - 2 * _ROW_PAD - _ROW_GAP) // 2
 _ROW_LEFTS = [_ROW_PAD, _ROW_PAD + _ROW_W + _ROW_GAP]
 _ROW_HS_W  = 128
+FOOTER_Y   = 1182
+
+
+def draw_tag(canvas: Image.Image, x: int, y: int, text: str, size: int = 16, center: bool = False) -> int:
+    """A small black-on-gold pill ("DARK HORSE"); returns its width. x is the left edge, or the centre."""
+    draw = ImageDraw.Draw(canvas)
+    font = _font("agency_bold", size)
+    w, h = text_w(draw, text, font) + 16, size + 10
+    x0 = x - w // 2 if center else x
+    overlay_rect(canvas, (x0, y, x0 + w, y + h), radius=h // 2, fill_rgba=(*GOLD, 250),
+                 outline_rgba=(*BLACK, 255), outline_w=2)
+    draw = ImageDraw.Draw(canvas)
+    bb = draw.textbbox((0, 0), text, font=font)
+    draw.text((x0 + (w - (bb[2] - bb[0])) // 2 - bb[0], y + (h - (bb[3] - bb[1])) // 2 - bb[1]), text,
+              font=font, fill=BLACK)
+    return w
+
+
+def draw_section_label(canvas: Image.Image, y: int, text: str):
+    """Gold section label centred between two thin rules."""
+    draw = ImageDraw.Draw(canvas)
+    font = _font("agency_bold", 26)
+    tw = text_w(draw, text, font)
+    draw.line([(40, y + 16), (IMG_W // 2 - tw // 2 - 18, y + 16)], fill=(*GOLD, 255), width=2)
+    draw.line([(IMG_W // 2 + tw // 2 + 18, y + 16), (IMG_W - 40, y + 16)], fill=(*GOLD, 255), width=2)
+    draw_text_centered(draw, IMG_W // 2, y, text, font, GOLD, stroke_w=2)
+
+
+def draw_tagline(canvas: Image.Image):
+    draw = ImageDraw.Draw(canvas)
+    draw_text_centered(draw, IMG_W // 2, CONTENT_TOP + 52, TAGLINE, _font("agency_bold", 30), WHITE, stroke_w=2)
+
+
+def is_dark_horse(player: pd.Series) -> bool:
+    return str(player.get("dark_horse", "")).strip().lower() in ("true", "1")
 
 
 def draw_card(canvas: Image.Image, player: pd.Series, pool_df: pd.DataFrame,
-              chip_row: Optional[dict], rank: int):
-    cx = CARD_CX[rank - 1]
-    left, right = cx - CARD_COL_W // 2, cx + CARD_COL_W // 2
+              chip_row: Optional[dict], rank: int, col: int):
+    """A Front Runner's hero card in column col (0-4): logo, headshot, small rank badge, name, meta + movement,
+    his first chip, two stat cells, and a DARK HORSE tag if he is one."""
+    cx = CARD_CX[col]
+    left, right = cx - CARD_COL_W // 2 + 4, cx + CARD_COL_W // 2 - 4
+    width = right - left
 
-    # 1. Logo first (behind) so it crowns the head, then the headshot
     headshot = load_headshot(str(player.get("player_key", "")), _HS_W) or load_headshot_placeholder(_HS_W)
-    hs_y = CARD_TOP + 92
+    hs_y = CARD_TOP + 56
     hs_bot = hs_y + headshot.height
     logo = load_logo(str(player.get("team", "")), _LOGO_SZ)
-    _paste(canvas, logo, (cx - logo.width // 2, CARD_TOP + 4))
+    _paste(canvas, logo, (cx - logo.width // 2, CARD_TOP))
     _paste(canvas, headshot, (cx - headshot.width // 2, hs_y))
+    draw_rank_badge(canvas, left + _BADGE_R + 4, hs_bot - _BADGE_R, _BADGE_R, rank, 20)
 
-    # 2. Gold rank badge — bottom-left of image zone
-    draw_rank_badge(canvas, left + _BADGE_R + 10, hs_bot - _BADGE_R, _BADGE_R, rank, 26)
-
-    # 3. Name banner
-    name_y = hs_bot + 5
-    overlay_rect(canvas, (left, name_y, right, name_y + _NAME_H), radius=0, fill_rgba=(0, 0, 0, 235))
+    name_y = hs_bot + 4
+    overlay_rect(canvas, (left, name_y, right, name_y + _NAME_H), radius=6, fill_rgba=(0, 0, 0, 235))
     draw = ImageDraw.Draw(canvas)
-    name_font = _font("agency_bold", 27)
-    name = fit_text(draw, str(player.get("player_name", "")).upper(), name_font, CARD_COL_W - 20)
-    draw_text_centered(draw, cx, name_y + (_NAME_H - 27) // 2 - 2, name, name_font, WHITE, stroke_w=0)
+    name = str(player.get("player_name", "")).upper()
+    for size in range(24, 15, -1):
+        name_font = _font("agency_bold", size)
+        if text_w(draw, name, name_font) <= width - 10:
+            break
+    name = fit_text(draw, name, name_font, width - 10)
+    draw_text_centered(draw, cx, name_y + (_NAME_H - size) // 2 - 2, name, name_font, WHITE, stroke_w=0)
 
-    # 4. Meta line: team · pos · movement
     y = name_y + _NAME_H + 4
-    meta_font = _font("fg_demi", 20)
+    meta_font = _font("fg_demi", 18)
     meta = f"{player.get('team', '')} · {player.get('position', '')}  "
     mw = text_w(draw, meta, meta_font)
     probe = Image.new("RGBA", (10, 10))
-    move_w = draw_movement(ImageDraw.Draw(probe), 0, 0, player.get("movement", ""), 20)
+    move_w = draw_movement(ImageDraw.Draw(probe), 0, 0, player.get("movement", ""), 18)
     mx = cx - (mw + move_w) // 2
     draw.text((mx, y), meta, font=meta_font, fill=WHITE, stroke_width=1, stroke_fill=BLACK)
-    draw_movement(draw, mx + mw, y, player.get("movement", ""), 20)
+    draw_movement(draw, mx + mw, y, player.get("movement", ""), 18)
     y += _META_H + 4
 
-    # 5. Chip pills + Why (only when chip data is available)
     chip_str = chip_row.get("Chip") if chip_row else None
-    if isinstance(chip_str, str) and "|" in chip_str:
-        chips = [c.strip() for c in chip_str.split("|")]
-        for chip_sz in range(17, 10, -1):
-            chip_font = _font("fg_med_cond", chip_sz)
-            pill_pad = max(8, chip_sz - 4)
-            pill_ws = [text_w(draw, c, chip_font) + pill_pad * 2 for c in chips]
-            total = sum(pill_ws) + 6 * (len(chips) - 1)
-            if total <= CARD_COL_W - 16:
+    if isinstance(chip_str, str) and chip_str.strip():
+        chip = chip_str.split("|")[0].strip()
+        for size in range(17, 10, -1):
+            chip_font = _font("fg_med_cond", size)
+            if text_w(draw, chip, chip_font) + 20 <= width - 8:
                 break
-        px = cx - total // 2
-        cl = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-        cd = ImageDraw.Draw(cl)
-        for chip, pw in zip(chips, pill_ws):
-            cd.rounded_rectangle((px, y, px + pw, y + _CHIP_H), radius=14, fill=(*GOLD, 235))
-            bb = cd.textbbox((0, 0), chip, font=chip_font)
-            cd.text((px + pill_pad, y + (_CHIP_H - (bb[3] - bb[1])) // 2 - bb[1]), chip, font=chip_font, fill=BLACK)
-            px += pw + 6
-        canvas.alpha_composite(cl)
+        cw = text_w(draw, chip, chip_font) + 20
+        overlay_rect(canvas, (cx - cw // 2, y, cx + cw // 2, y + _CHIP_H), radius=13, fill_rgba=(*GOLD, 235))
         draw = ImageDraw.Draw(canvas)
-        y += _CHIP_H + 6
+        bb = draw.textbbox((0, 0), chip, font=chip_font)
+        draw.text((cx - (bb[2] - bb[0]) // 2 - bb[0], y + (_CHIP_H - (bb[3] - bb[1])) // 2 - bb[1]), chip,
+                  font=chip_font, fill=BLACK)
+    y += _CHIP_H + 6
 
-        why = chip_row.get("Why")
-        if isinstance(why, str) and why:
-            wf = _font("fg_med_cond", 18)
-            lines = textwrap.wrap(why, width=max(1, (CARD_COL_W - 16) // 7))[:2]
-            line_h = max(draw.textbbox((0, 0), l, font=wf)[3] - draw.textbbox((0, 0), l, font=wf)[1] for l in lines)
-            box_h = len(lines) * (line_h + 4) + 8
-            overlay_rect(canvas, (left + 4, y, right - 4, y + box_h), radius=6, fill_rgba=(20, 20, 20, 175))
-            draw = ImageDraw.Draw(canvas)
-            ty = y + 4
-            for line in lines:
-                draw_text_centered(draw, cx, ty, line, wf, (220, 220, 220), stroke_w=0)
-                ty += line_h + 4
-            y += box_h + 4
-
-    # 6. 2×2 stat grid — the player's 4 standout stats within the top 10
-    top_stats = select_top_stats(player, pool_df, stat_cols_for(player), n=4, lower_is_better=LOWER_IS_BETTER)
-    cell_w = CARD_COL_W // _CELL_COLS
-    lbl_font, val_font = _font("fg_med_cond", 14), _font("fg_demi", 26)
-    for i, col in enumerate(top_stats):
-        row_i, col_i = divmod(i, _CELL_COLS)
-        cx_cell = left + col_i * cell_w + cell_w // 2
-        cy_top = y + row_i * _CELL_H
-        overlay_rect(canvas, (left + col_i * cell_w + 3, cy_top + 3,
-                              left + (col_i + 1) * cell_w - 3, cy_top + _CELL_H - 3),
-                     radius=6, fill_rgba=(15, 15, 15, 200))
+    top_stats = select_top_stats(player, pool_df, stat_cols_for(player), n=2, lower_is_better=LOWER_IS_BETTER)
+    lbl_font, val_font = _font("fg_med_cond", 14), _font("fg_demi", 24)
+    for i, col_name in enumerate(top_stats):
+        cy_top = y + i * _CELL_H
+        overlay_rect(canvas, (left, cy_top + 2, right, cy_top + _CELL_H - 2), radius=6, fill_rgba=(15, 15, 15, 200))
         draw = ImageDraw.Draw(canvas)
-        draw_text_centered(draw, cx_cell, cy_top + 6, STAT_LABELS.get(col, col), lbl_font, GOLD, stroke_w=1)
-        draw_text_centered(draw, cx_cell, cy_top + 22, format_stat(col, player.get(col)), val_font, WHITE)
+        draw_text_centered(draw, cx, cy_top + 6, STAT_LABELS.get(col_name, col_name), lbl_font, GOLD, stroke_w=1)
+        draw_text_centered(draw, cx, cy_top + 22, format_stat(col_name, player.get(col_name)), val_font, WHITE)
+    if is_dark_horse(player):
+        draw_tag(canvas, cx, hs_y + 4, "DARK HORSE", 15, center=True)
 
 
 def draw_compact_row(canvas: Image.Image, player: pd.Series, pool_df: pd.DataFrame,
@@ -355,9 +371,18 @@ def draw_compact_row(canvas: Image.Image, player: pd.Series, pool_df: pd.DataFra
     draw = ImageDraw.Draw(canvas)
     text_x = hs_x + headshot.width + 14
     max_w = row_right - text_x - 14
+    tag_w = 0
+    if is_dark_horse(player):
+        tag_w = draw_tag(canvas, row_right - 14 - text_w(draw, "DARK HORSE", _font("agency_bold", 15)) - 16,
+                         row_top + 14, "DARK HORSE", 15) + 8
+        draw = ImageDraw.Draw(canvas)
 
-    name_font = _font("agency_bold", 26)
-    name = fit_text(draw, str(player.get("player_name", "")).upper(), name_font, max_w)
+    name = str(player.get("player_name", "")).upper()
+    for size in range(26, 17, -1):               # shrink before truncating (a DARK HORSE tag takes room)
+        name_font = _font("agency_bold", size)
+        if text_w(draw, name, name_font) <= max_w - tag_w:
+            break
+    name = fit_text(draw, name, name_font, max_w - tag_w)
     draw.text((text_x, row_top + 12), name, font=name_font, fill=WHITE, stroke_width=1, stroke_fill=BLACK)
 
     meta_font = _font("fg_med_cond", 17)
@@ -379,6 +404,20 @@ def draw_compact_row(canvas: Image.Image, player: pd.Series, pool_df: pd.DataFra
             sx += text_w(draw, "·", val_font) + 10
 
 
+def draw_bubble_teaser(canvas: Image.Image, bubble: pd.DataFrame, row_top: int, row_left: int):
+    """The sixth row slot: who's On the Bubble (ranks 11-15), pointing to the next slide."""
+    row_right, row_bot = row_left + _ROW_W, row_top + _ROW_H
+    overlay_rect(canvas, (row_left + 4, row_top + 4, row_right - 4, row_bot - 4),
+                 radius=14, fill_rgba=(10, 10, 10, 150), outline_rgba=(*GOLD, 200), outline_w=2)
+    draw = ImageDraw.Draw(canvas)
+    cx = (row_left + row_right) // 2
+    draw_text_centered(draw, cx, row_top + 14, "ON THE BUBBLE · NEXT SLIDE", _font("agency_bold", 24), GOLD, stroke_w=1)
+    names = ", ".join(str(n).split()[-1] for n in bubble.sort_values("rank")["player_name"])
+    f = _font("fg_med_cond", 19)
+    for line_i, line in enumerate(wrap_text(draw, names, f, _ROW_W - 40, 2)):
+        draw_text_centered(draw, cx, row_top + 50 + line_i * 24, line, f, WHITE, stroke_w=1)
+
+
 def draw_week_badge(canvas: Image.Image, season: int, week: int):
     font = _font("agency_bold", 30)
     label = f"{season} · WEEK {week}"
@@ -393,13 +432,14 @@ def draw_week_badge(canvas: Image.Image, season: int, week: int):
     draw.text((bx + (bw - tw) // 2 - bb[0], by + (bh - th) // 2 - bb[1]), label, font=font, fill=BLACK)
 
 
-def draw_footer(canvas: Image.Image, row_top: int, row_left: int, week: int):
+def draw_footer(canvas: Image.Image, week: int):
     draw = ImageDraw.Draw(canvas)
-    f1, f2 = _font("agency_bold", 24), _font("fg_med_cond", 16)
-    cx = row_left + _ROW_W // 2
-    draw_text_centered(draw, cx, row_top + 22, f"STATS THROUGH WEEK {week}", f1, GOLD, stroke_w=1)
-    draw_text_centered(draw, cx, row_top + 58, "Model: nflverse stats projected to a 17-game pace",
-                       f2, GREY, stroke_w=0)
+    overlay_rect(canvas, (16, FOOTER_Y, IMG_W - 16, IMG_H - 14), radius=14, fill_rgba=(10, 10, 10, 200))
+    draw = ImageDraw.Draw(canvas)
+    draw_text_centered(draw, IMG_W // 2, FOOTER_Y + 18, f"STATS THROUGH WEEK {week}", _font("agency_bold", 30), GOLD, stroke_w=1)
+    f = _font("fg_med_cond", 19)
+    for i, line in enumerate(wrap_text(draw, FOOTER_MODEL, f, IMG_W - 120, 2)):
+        draw_text_centered(draw, IMG_W // 2, FOOTER_Y + 66 + i * 25, line, f, GREY, stroke_w=0)
 
 
 def placeholder_background() -> Image.Image:
@@ -426,31 +466,50 @@ def load_background() -> Image.Image:
 # ─────────────────────────────────────────────────────────────────
 # MAIN RENDER
 # ─────────────────────────────────────────────────────────────────
-def render_board(top10: pd.DataFrame, chip_df: pd.DataFrame, gfx_dir: Path,
+def _tiers(df: pd.DataFrame) -> pd.Series:
+    """The tier column, or tiers from rank for an older board CSV without one."""
+    from src.tiers import assign_tiers
+    if "tier" in df.columns and df["tier"].notna().any():
+        return df["tier"].fillna("")
+    return assign_tiers(df)
+
+
+def render_board(board: pd.DataFrame, chip_df: pd.DataFrame, gfx_dir: Path,
                  season: int, week: int) -> Optional[Path]:
-    df = top10.sort_values("rank").reset_index(drop=True)
+    """The main board by tier: Front Runners as hero cards, In the Conversation as compact rows, an On the Bubble
+    teaser. board: the deep board (BOARD_DEPTH rows; at least the top 10)."""
+    df = board.sort_values("rank").reset_index(drop=True)
     if df.empty:
         print("  No board data — skipping graphic")
         return None
+    df["tier"] = _tiers(df)
+    fr, conv, bub = (df[df["tier"] == t] for t in ("front_runner", "conversation", "bubble"))
+    pool = df.head(10)
 
     canvas = load_background()
     chip_map: Dict[str, dict] = {}
     if chip_df is not None and not chip_df.empty:
         chip_map = chip_df.set_index("player_key").to_dict(orient="index")
 
-    missing = [k for k in df["player_key"] if not (HEADSHOTS_DIR / f"{k}.png").exists()]
+    shown = pd.concat([fr, conv, bub])
+    missing = [k for k in shown["player_key"] if not (HEADSHOTS_DIR / f"{k}.png").exists()]
     if missing:
         print(f"  [WARN] {len(missing)} headshot(s) not in {HEADSHOTS_DIR}: {', '.join(missing)}")
 
     draw_week_badge(canvas, season, week)
-    for _, p in df[df["rank"] <= 3].iterrows():
-        draw_card(canvas, p, df, chip_map.get(p["player_key"]), int(p["rank"]))
+    draw_tagline(canvas)
+    draw_section_label(canvas, FR_LABEL_Y, "FRONT RUNNERS")
+    for col, (_, p) in enumerate(fr.head(5).iterrows()):
+        draw_card(canvas, p, pool, chip_map.get(p["player_key"]), int(p["rank"]), col)
 
-    slots = [(_ROW_LEFTS[0], _ROW_TOP + i * _ROW_H) for i in range(4)] + \
-            [(_ROW_LEFTS[1], _ROW_TOP + i * _ROW_H) for i in range(4)]
-    for (left, top), (_, p) in zip(slots, df[df["rank"].between(4, 10)].iterrows()):
-        draw_compact_row(canvas, p, df, int(p["rank"]), top, left)
-    draw_footer(canvas, slots[-1][1], slots[-1][0], week)
+    draw_section_label(canvas, CONV_LABEL_Y, "IN THE CONVERSATION")
+    slots = [(_ROW_LEFTS[0], _ROW_TOP + i * _ROW_H) for i in range(3)] + \
+            [(_ROW_LEFTS[1], _ROW_TOP + i * _ROW_H) for i in range(3)]
+    for (left, top), (_, p) in zip(slots, conv.head(5).iterrows()):
+        draw_compact_row(canvas, p, pool, int(p["rank"]), top, left)
+    if not bub.empty:
+        draw_bubble_teaser(canvas, bub, slots[-1][1], slots[-1][0])
+    draw_footer(canvas, week)
 
     final = Image.new("RGB", (IMG_W, IMG_H), BLACK)
     final.paste(canvas, mask=canvas.split()[3])
@@ -569,8 +628,8 @@ def render_bubble_graphic(board: pd.DataFrame, chip_df: pd.DataFrame, gfx_dir: P
     draw = ImageDraw.Draw(canvas)
     fx, fy = layout["footer"]["cx"], layout["footer"]["cy"]
     f1, f2 = _font("agency_bold", 24), _font("fg_med_cond", 16)
-    t1, t2 = f"STATS THROUGH WEEK {week}", "Bubble size = closeness to the top 10"
-    t3 = "*Movement = rank change within our top 30"
+    t1, t2 = f"STATS THROUGH WEEK {week}", "Close to the vote-getter profile, not there yet"
+    t3 = "Not a prediction · Movement = rank change in our top 30"
     draw.text((fx - text_w(draw, t1, f1) // 2, fy - 20), t1, font=f1, fill=GOLD,
               stroke_width=1, stroke_fill=BLACK)
     draw.text((fx - text_w(draw, t2, f2) // 2, fy + 10), t2, font=f2, fill=GREY)
@@ -586,11 +645,9 @@ def render_bubble_graphic(board: pd.DataFrame, chip_df: pd.DataFrame, gfx_dir: P
 
 
 if __name__ == "__main__":
-    top = pd.read_csv(CURRENT_PRED_DIR / "top10_mvp_latest.csv")
+    deep = pd.read_csv(CURRENT_PRED_DIR / "board_mvp_latest.csv")
     chip_path = CURRENT_PRED_DIR / "chip_data" / "chip_data_latest.csv"
     chips = pd.read_csv(chip_path) if chip_path.exists() else pd.DataFrame()
-    season, week = int(top["season"].iloc[0]), int(top["through_week"].iloc[0])
-    render_board(top, chips, CURRENT_PRED_DIR / "graphics", season, week)
-    deep_path = CURRENT_PRED_DIR / "board_mvp_latest.csv"
-    if deep_path.exists():
-        render_bubble_graphic(pd.read_csv(deep_path), chips, CURRENT_PRED_DIR / "graphics", season, week)
+    season, week = int(deep["season"].iloc[0]), int(deep["through_week"].iloc[0])
+    render_board(deep, chips, CURRENT_PRED_DIR / "graphics", season, week)
+    render_bubble_graphic(deep, chips, CURRENT_PRED_DIR / "graphics", season, week)

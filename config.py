@@ -161,3 +161,29 @@ COVERAGE_ALIASES: dict = {}                # ESPN display name -> nflverse displ
 CHECKS_USER_AGENT  = "awards-checks/1.0 (python-requests; weekly, a few requests)"
 CHECKS_REQUEST_GAP_S = 1.0
 CHECKS_TIMEOUT_S     = 20
+
+# ── Tiers (src/tiers.py) ──────────────────────────────────────────
+# Dec 2026 repositioning: the board shows whose numbers look like past MVP vote-getters ("Whose numbers look like an
+# MVP's?"), in tiers; exact ranks are secondary. Not a prediction: voter sentiment sits outside the data.
+# Tiers are rank bands (Jeff, Dec 2026: "5, 5 and 5 is cleaner"); the old ranks 11-15 bubble becomes On the Bubble.
+# Score-based cutoffs were tried first (scripts/tier_backtest.py, quantiles of past finishers' scores) but put 5-10
+# players in Front Runners most weeks. The backtest still scores these bands honestly against past MVP voting
+# (in-season replays of 2010-2025, each season scored by a model trained without it): docs/tier-backtest.md.
+TIER_RANKS = {"front_runner": (1, 5), "conversation": (6, 10), "bubble": (11, 15)}   # inclusive
+TIER_LABELS = {"front_runner": "Front Runners", "conversation": "In the Conversation", "bubble": "On the Bubble"}
+
+# Dark horse: the player in the Conversation tier (outside Front Runners) whose logit rose the most over the last
+# DARK_HORSE_WEEKS weekly boards, by at least DARK_HORSE_MIN_RISE; at most one a week. Plus DARK_HORSE_OVERRIDES
+# (player names, at most one). Measured from the numbers only: there is no buzz/attention measure.
+DARK_HORSE_WEEKS     = 3
+DARK_HORSE_MIN_RISE  = 1.0
+DARK_HORSE_OVERRIDES: tuple = ()
+
+# ── Reel story picker: tier-era stories (src/publish/reel_story.py) ──
+REEL_LATE_SEASON_WEEK = 12   # from this week on, a mover needs REEL_LATE_MIN_MOVE spots to be the story
+REEL_LATE_MIN_MOVE    = 3
+REEL_H2H_GAP_RATIO    = 0.5  # head_to_head: No. 2 vs No. 3 only when their gap is under this share of No. 1 vs No. 2's
+REEL_HOOK_MAX_WORDS_PAIR = 12   # hook cap for two-name stories (head_to_head, what_if)
+# Posting checklist (reel_script.txt): 1-2 active fan accounts to tag for the featured team, team code -> handles.
+# Jeff fills these in; with none for a team the checklist leaves a reminder.
+FAN_ACCOUNTS: dict = {}      # e.g. {"SF": ["@49ersfanaccount", "@ninersnation"]}

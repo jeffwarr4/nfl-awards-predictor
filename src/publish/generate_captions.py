@@ -1,6 +1,6 @@
 """
 Generate a ready-to-paste Instagram/Facebook caption with hashtags for the
-weekly NFL MVP carousel: slide 1 the top-10 board, slide 2 "On the Bubble" (ranks 11–15).
+weekly NFL MVP carousel: slide 1 the board by tier, slide 2 "On the Bubble" (ranks 11–15).
 
 Port of mlb-awards-predictor/src/generate_captions.py (one board instead of
 four award/league graphics).
@@ -25,8 +25,9 @@ from typing import Optional
 
 import pandas as pd
 
-from config import BUBBLE_RANKS, CURRENT_PRED_DIR
+from config import BUBBLE_RANKS, CURRENT_PRED_DIR, TIER_RANKS
 from src.publish.generate_chips import CLAUDE_MODEL
+from src.publish.language import probability_language
 from src.publish.stats import stat_line
 
 TEAM_HASHTAGS = {
@@ -40,10 +41,11 @@ TEAM_HASHTAGS = {
     "SF":  "#FTTB",         "TB":  "#GoBucs",         "TEN": "#Titans",       "WAS": "#HTTC",
 }
 
-SYSTEM_PROMPT = """You are a sports social media manager for STINGER, an NFL awards prediction tracker.
+SYSTEM_PROMPT = """You are a sports social media manager for STINGER. Our NFL MVP board ("Whose numbers look like an MVP's?") shows whose numbers look like past MVP vote-getters, in tiers: Front Runners (No. 1-5), In the Conversation (No. 6-10) and On the Bubble (No. 11-15). It is NOT a prediction: voters weigh things the numbers don't (narrative, big moments, position), so we never say who will win.
 
-Write the weekly update post for our NFL MVP carousel: slide 1 is the top-10 board, slide 2 is "On the Bubble" (ranks 11-15, the players knocking on the door). Produce:
-1. A punchy caption body — 3 sentences max, under 320 characters total. The first 1-2 sentences cover the top of the board (slide 1). The last sentence names the top bubble player and why they're close to the top 10 (slide 2). Data-driven and slightly hype. Reference actual stats from the input. You may use the history note for context, but don't force it. No filler ("Let's dive in!", "Check this out!"). 1-2 emoji max. Do NOT include hashtags in the body. Write ranks as "No. 11", never "#11" (Instagram reads "#11" as a hashtag).
+Write the weekly update post for our NFL MVP carousel: slide 1 is the board by tier, slide 2 is "On the Bubble". Produce:
+1. A caption body — 3 sentences max, under 320 characters total. Lead with the tiers: the first sentence names the Front Runners this week ("Front Runners this week: ..."). The second may add one stat-backed note about a Front Runner or someone In the Conversation (slide 1). The last sentence names the top bubble player and why his numbers are close (slide 2). Reference actual stats from the input. You may use the history note for context, but don't force it. No filler ("Let's dive in!", "Check this out!"). 1-2 emoji max. Do NOT include hashtags in the body. Write ranks as "No. 11", never "#11" (Instagram reads "#11" as a hashtag).
+   Allowed phrases: "numbers look like past MVP front-runners / vote-getters", "front-runner", "in the conversation", "dark horse", "strongest statistical case". Never: "will win", "predict", "projected winner", "our pick", "favorite", "lock", "contender for the win", or any probability, %, odds, chances or betting language (a completion percentage is fine; never a win percentage, say the record).
    Describe team records only with the numbers given: never call a record perfect or undefeated unless it has no losses, and don't claim standings (division or conference leads, playoff spots) the input doesn't state.
 2. 5 hashtags for Instagram, most important first (Instagram now limits posts to 5). Choose ONLY from the approved base tags below plus the player-name and team tags given in the user message. Do NOT invent tags that aren't in the approved list or given in the message.
 3. 5 hashtags for Facebook, most important first (favour generic NFL + award tags over player/team specifics).
@@ -84,14 +86,24 @@ def _build_prompt(board: pd.DataFrame, chip_df: pd.DataFrame, week: int) -> str:
             out += f"  | {whys[p['player_key']]}"
         return out
 
-    lines = [f"NFL MVP board — through Week {week}", "", "Slide 1 — top 3 contenders:"]
-    lines += [line(p) for _, p in board.head(3).iterrows()]
+    fr_lo, fr_hi = TIER_RANKS["front_runner"]
+    ic_lo, ic_hi = TIER_RANKS["conversation"]
+    front = board[board["rank"].between(fr_lo, fr_hi)]
+    conv = board[board["rank"].between(ic_lo, ic_hi)]
+    lines = [f"NFL MVP board — through Week {week}", "", f"Slide 1 — Front Runners (No. {fr_lo}-{fr_hi}):"]
+    lines += [line(p) for _, p in front.iterrows()]
+    lines += ["", f"In the Conversation (No. {ic_lo}-{ic_hi}): "
+              + ", ".join(f"No. {int(p['rank'])} {p['player_name']}" for _, p in conv.iterrows())]
+    dark = board[board.get("dark_horse", pd.Series(False, index=board.index)).astype(str).str.lower().isin(["true", "1"])]
+    if not dark.empty:
+        lines.append("Dark horse (his numbers rose the most in three weeks among No. 6-10): "
+                     + ", ".join(dark["player_name"]))
     bubble = board[board["rank"].between(*BUBBLE_RANKS)]
     if not bubble.empty:
         lines += ["", f"Slide 2 — On the Bubble (ranks {BUBBLE_RANKS[0]}-{BUBBLE_RANKS[1]}):"]
         lines += [line(p) for _, p in bubble.iterrows()]
         lines += ["", f"History note: {BUBBLE_HISTORY}"]
-    top3 = board.head(3)
+    top3 = front                                    # tags for the Front Runners
     name_tags = " ".join("#" + re.sub(r"[^A-Za-z0-9]", "", n) for n in top3["player_name"])
     team_tags = " ".join(TEAM_HASHTAGS[t] for t in top3["team"] if t in TEAM_HASHTAGS)
     lines += ["", f"Player tags: {name_tags}", f"Team tags: {team_tags}"]
@@ -114,7 +126,15 @@ def generate_caption(client, board: pd.DataFrame, chip_df: pd.DataFrame,
             if block is None:
                 raise ValueError("No text block in response")
             text = re.sub(r"^```json|```$", "", block.text.strip(), flags=re.MULTILINE).strip()
-            return json.loads(text)
+            data = json.loads(text)
+            hits = probability_language(data.get("caption", ""))
+            if hits and attempt < retries:
+                prompt = (f"{_build_prompt(board, chip_df, week)}\n\nYour last caption used words we never use: "
+                          f"{', '.join(sorted(set(hits)))}. Rewrite it without them.")
+                continue
+            if hits:
+                print(f"  [WARN] Caption language: {', '.join(sorted(set(hits)))}")
+            return data
         except Exception as e:
             if attempt == retries:
                 print(f"  ! Caption generation failed: {e}")
@@ -138,7 +158,7 @@ def generate_caption_file(board: pd.DataFrame, chip_df: pd.DataFrame, gfx_dir: P
     gfx_dir.mkdir(parents=True, exist_ok=True)
     path = gfx_dir / "caption_mvp.txt"
     path.write_text(
-        f"=== NFL MVP TRACKER — WEEK {week}, {season} ===\n\n"
+        f"=== NFL MVP WATCH — WEEK {week}, {season} ===\n\n"
         f"CAPTION:\n{data['caption']}\n\n"
         f"INSTAGRAM HASHTAGS:\n{' '.join(data['hashtags_instagram'])}\n\n"
         f"FACEBOOK HASHTAGS:\n{' '.join(data['hashtags_facebook'])}\n",
