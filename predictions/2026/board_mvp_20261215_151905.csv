@@ -1,0 +1,31 @@
+player_key,rank,rank_delta,movement,player_name,team,position,model_score,games,team_games,win_pct,passer_rating,total_tds,td_int,total_yards,pass_ypg,rush_yards,season,through_week,updated_utc,player_id,tier,dark_horse,model_logit
+brock_purdy_sf,1,0,–,Brock Purdy,SF,QB,0.999957,12,13,0.923,120.3,31,5.8,3409,262.4,260,2026,14,2026-12-15 15:19,00-0037834,front_runner,False,10.061
+josh_allen_buf,2,2,↑2,Josh Allen,BUF,QB,0.999327,13,13,0.846,92.1,32,1.54,3534,237.0,452,2026,14,2026-12-15 15:19,00-0034857,front_runner,False,7.3032
+jahmyr_gibbs_det,3,-1,↓1,Jahmyr Gibbs,DET,RB,0.998685,12,13,0.769,,19,,1879,,1337,2026,14,2026-12-15 15:19,00-0039139,front_runner,False,6.6326
+joe_burrow_cin,4,-1,↓1,Joe Burrow,CIN,QB,0.998176,13,13,0.692,108.9,35,4.29,3898,289.2,139,2026,14,2026-12-15 15:19,00-0036442,front_runner,False,6.3051
+jared_goff_det,5,1,↑1,Jared Goff,DET,QB,0.995468,13,13,0.769,107.2,26,4.8,3635,274.8,59,2026,14,2026-12-15 15:19,00-0033106,front_runner,False,5.392
+patrick_mahomes_kc,6,-1,↓1,Patrick Mahomes,KC,QB,0.981991,13,13,0.692,99.3,25,3.0,3591,264.7,150,2026,14,2026-12-15 15:19,00-0033873,conversation,False,3.9987
+jaxon_smith_njigba_sea,7,3,↑3,Jaxon Smith-Njigba,SEA,WR,0.98091,13,13,0.615,,14,,1591,,29,2026,14,2026-12-15 15:19,00-0038543,conversation,False,3.9393
+james_cook_buf,8,-1,↓1,James Cook,BUF,RB,0.972675,13,13,0.846,,14,,1478,,1326,2026,14,2026-12-15 15:19,00-0037248,conversation,False,3.5722
+christian_mccaffrey_sf,9,-1,↓1,Christian McCaffrey,SF,RB,0.957508,13,13,0.923,,16,,1337,,787,2026,14,2026-12-15 15:19,00-0033280,conversation,False,3.115
+trevor_lawrence_jax,10,-1,↓1,Trevor Lawrence,JAX,QB,0.95249,13,13,0.692,95.4,25,2.09,3329,243.6,162,2026,14,2026-12-15 15:19,00-0036971,conversation,False,2.9981
+caleb_williams_chi,11,0,–,Caleb Williams,CHI,QB,0.918041,10,13,0.846,97.7,19,2.43,2717,252.8,189,2026,14,2026-12-15 15:19,00-0039918,bubble,False,2.416
+bo_nix_den,12,0,–,Bo Nix,DEN,QB,0.852285,13,13,0.769,84.4,18,2.0,2831,207.4,135,2026,14,2026-12-15 15:19,00-0039732,bubble,False,1.7526
+chuba_hubbard_car,13,5,↑5,Chuba Hubbard,CAR,RB,0.834679,13,13,0.538,,17,,1585,,1254,2026,14,2026-12-15 15:19,00-0036555,bubble,False,1.6192
+dak_prescott_dal,14,-1,↓1,Dak Prescott,DAL,QB,0.825226,13,13,0.385,100.0,31,3.11,3691,271.8,158,2026,14,2026-12-15 15:19,00-0033077,bubble,False,1.5522
+jordan_love_gb,15,-1,↓1,Jordan Love,GB,QB,0.813325,13,13,0.538,98.2,30,2.7,3692,281.7,30,2026,14,2026-12-15 15:19,00-0036264,bubble,False,1.4718
+kirk_cousins_min,16,0,–,Kirk Cousins,MIN,QB,0.69004,14,14,0.571,91.8,27,1.79,3635,258.3,19,2026,14,2026-12-15 15:19,00-0029604,,False,0.8003
+bryce_young_car,17,8,↑8,Bryce Young,CAR,QB,0.647576,13,13,0.538,98.5,27,3.71,3565,270.9,43,2026,14,2026-12-15 15:19,00-0039150,,False,0.6084
+amon_ra_st_brown_det,18,3,↑3,Amon-Ra St. Brown,DET,WR,0.637565,13,13,0.769,,9,,1100,,9,2026,14,2026-12-15 15:19,00-0036963,,False,0.5648
+cj_stroud_hou,19,-4,↓4,C.J. Stroud,HOU,QB,0.610221,13,13,0.385,98.6,27,4.33,3682,268.8,188,2026,14,2026-12-15 15:19,00-0039163,,False,0.4482
+jamarr_chase_cin,20,2,↑2,Ja'Marr Chase,CIN,WR,0.507502,13,13,0.692,,7,,1176,,0,2026,14,2026-12-15 15:19,00-0036900,,False,0.03
+kenneth_walker_iii_kc,21,-4,↓4,Kenneth Walker III,KC,RB,0.448014,10,13,0.692,,12,,1219,,991,2026,14,2026-12-15 15:19,00-0038134,,False,-0.2087
+matthew_stafford_la,22,-3,↓3,Matthew Stafford,LA,QB,0.340263,13,13,0.538,88.8,20,1.54,3150,240.4,25,2026,14,2026-12-15 15:19,00-0026498,,False,-0.6621
+ceedee_lamb_dal,23,5,↑5,CeeDee Lamb,DAL,WR,0.331403,13,13,0.385,,10,,1335,,-6,2026,14,2026-12-15 15:19,00-0036358,,False,-0.7018
+drake_maye_ne,24,-4,↓4,Drake Maye,NE,QB,0.309515,10,13,0.538,97.0,21,1.64,2560,233.0,230,2026,14,2026-12-15 15:19,00-0039851,,False,-0.8024
+deshaun_watson_cle,25,2,↑2,Deshaun Watson,CLE,QB,0.255936,10,13,0.615,89.9,10,2.0,2680,238.8,292,2026,14,2026-12-15 15:19,00-0033537,,False,-1.0672
+dandre_swift_chi,26,-3,↓3,D'Andre Swift,CHI,RB,0.252538,12,13,0.846,,12,,994,,727,2026,14,2026-12-15 15:19,00-0036275,,False,-1.0851
+jaylen_warren_pit,27,-3,↓3,Jaylen Warren,PIT,RB,0.247842,13,13,0.615,,3,,1265,,898,2026,14,2026-12-15 15:19,00-0037228,,False,-1.1102
+luther_burden_iii_chi,28,,NEW,Luther Burden III,CHI,WR,0.232313,13,13,0.846,,5,,827,,33,2026,14,2026-12-15 15:19,00-0040735,,False,-1.1953
+jayden_daniels_was,29,,NEW,Jayden Daniels,WAS,QB,0.230329,11,13,0.462,92.5,13,3.67,2468,184.3,441,2026,14,2026-12-15 15:19,00-0039910,,False,-1.2065
+christian_watson_gb,30,-4,↓4,Christian Watson,GB,WR,0.227923,13,13,0.538,,10,,1132,,0,2026,14,2026-12-15 15:19,00-0038124,,False,-1.2201

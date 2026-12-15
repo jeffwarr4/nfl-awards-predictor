@@ -1,9 +1,11 @@
 player_key,Chip,Why
-brock_purdy_sf,Elite efficiency | High TD:INT ratio | Winning team QB,"120.6 rating, 5.4 TD:INT ratio, and .917 team win percentage lead MVP case."
-jahmyr_gibbs_det,Workhorse back | Dual threat | Winning team,"19 TDs and 1,879 total yards on a .750 win-rate team drives MVP case."
-joe_burrow_cin,Efficient passer | High-volume scorer | Winning team,110.5 rating with 34 TDs and 4.3 TD:INT ratio on a .667 win% team.
-caleb_williams_chi,,17 total TDs trail Lawrence's 24; missed 3 games limits volume
-bo_nix_den,,7 fewer TDs and 51 fewer pass yards per game than Lawrence
-dak_prescott_dal,,Team's 5-8 record limits MVP case despite 100.0 rating and 31 TDs
-jordan_love_gb,,7-5 record trails Lawrence's 8-4 despite similar efficiency metrics
-cj_stroud_hou,,5-7 record keeps him out despite better rating and TD:INT than Lawrence
+brock_purdy_sf,Elite efficiency | Ball security | Dual threat,"120.3 rating, 5.8 TD:INT ratio, and 31 total TDs match past MVP front-runner thresholds."
+josh_allen_buf,Efficient passer | Dual threat | Winning team,"92.1 rating, 32 TDs to 21 INTs, and 237 pass YPG across 11-2 record match past MVP thresholds."
+jahmyr_gibbs_det,Workhorse back | Dual threat | Scoring volume,"1,879 total yards and 19 TDs through 12 games match historical MVP-caliber RB production."
+joe_burrow_cin,Efficient passer | TD:INT ratio | Winning team,108.9 rating and 4.3 TD:INT ratio match past MVP thresholds; 9-4 record supports front-runner volume.
+jared_goff_det,Efficient passer | Ball security | High volume,"107.2 rating, 4.8 TD:INT ratio, and 274.8 pass YPG match past MVP thresholds."
+caleb_williams_chi,,19 total TDs lag top-10 threshold; Lawrence has 25 despite worse record
+bo_nix_den,,"10-3 record helps, but 18 TDs and 207.4 pass YPG lag top-10 peers"
+chuba_hubbard_car,,"17 TDs and 1,585 yards solid, but 7-6 team record lacks MVP caliber"
+dak_prescott_dal,,"Passer rating and TD total stand out, but 5-8 record limits MVP case"
+jordan_love_gb,,"Superior efficiency, but 7-6 record trails Lawrence's 9-4 team"

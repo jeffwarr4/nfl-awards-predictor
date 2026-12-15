@@ -1,0 +1,11 @@
+player_key,rank,rank_delta,movement,player_name,team,position,model_score,games,team_games,win_pct,passer_rating,total_tds,td_int,total_yards,pass_ypg,rush_yards,season,through_week,updated_utc,player_id
+brock_purdy_sf,1,0,–,Brock Purdy,SF,QB,0.999957,12,13,0.923,120.3,31,5.8,3409,262.4,260,2026,14,2026-12-15 15:19,00-0037834
+josh_allen_buf,2,2,↑2,Josh Allen,BUF,QB,0.999327,13,13,0.846,92.1,32,1.54,3534,237.0,452,2026,14,2026-12-15 15:19,00-0034857
+jahmyr_gibbs_det,3,-1,↓1,Jahmyr Gibbs,DET,RB,0.998685,12,13,0.769,,19,,1879,,1337,2026,14,2026-12-15 15:19,00-0039139
+joe_burrow_cin,4,-1,↓1,Joe Burrow,CIN,QB,0.998176,13,13,0.692,108.9,35,4.29,3898,289.2,139,2026,14,2026-12-15 15:19,00-0036442
+jared_goff_det,5,1,↑1,Jared Goff,DET,QB,0.995468,13,13,0.769,107.2,26,4.8,3635,274.8,59,2026,14,2026-12-15 15:19,00-0033106
+patrick_mahomes_kc,6,-1,↓1,Patrick Mahomes,KC,QB,0.981991,13,13,0.692,99.3,25,3.0,3591,264.7,150,2026,14,2026-12-15 15:19,00-0033873
+jaxon_smith_njigba_sea,7,3,↑3,Jaxon Smith-Njigba,SEA,WR,0.98091,13,13,0.615,,14,,1591,,29,2026,14,2026-12-15 15:19,00-0038543
+james_cook_buf,8,-1,↓1,James Cook,BUF,RB,0.972675,13,13,0.846,,14,,1478,,1326,2026,14,2026-12-15 15:19,00-0037248
+christian_mccaffrey_sf,9,-1,↓1,Christian McCaffrey,SF,RB,0.957508,13,13,0.923,,16,,1337,,787,2026,14,2026-12-15 15:19,00-0033280
+trevor_lawrence_jax,10,-1,↓1,Trevor Lawrence,JAX,QB,0.95249,13,13,0.692,95.4,25,2.09,3329,243.6,162,2026,14,2026-12-15 15:19,00-0036971

@@ -1,34 +1,38 @@
-NFL MVP REEL — WEEK 13, 2026
-Story: profile_no1 — Why he's No. 1
-Brock Purdy (SF QB): No. 1 -> No. 1
-Why this story: quiet week at the top: no rule above matched
+NFL MVP REEL — WEEK 14, 2026
+Story: tier_change — Joins the Front Runners
+Jared Goff (DET QB): No. 6 -> No. 5
+Why this story: Jared Goff joined the Front Runners (No. 5, was No. 6 last week)
 Video: 21 s (20 s + 1 s hold). Post this first; the board posts the next day.
 Record over the video in Instagram; add the Captions sticker (most people watch muted).
 
-Story frame: the last three weeks (Week 10 to Week 13), his last two games; driver: player; milestone: hold No. 1 (Jahmyr Gibbs)
+Story frame: the last three weeks (Week 11 to Week 14), his last three games; driver: unclear; milestone: top 3 (Jahmyr Gibbs)
 
-SCRIPT (46 words)
+SCRIPT (48 words)
 
 SCENE 1 · HOOK · 0:00–0:03
-Brock Purdy is still on top after three weeks.
+Jared Goff climbed into our Front Runners over three weeks.
 
 SCENE 2 · PROOF · 0:03–0:13
-The reason? His TD to INT ratio climbed from four to five point four in three weeks.
+What happened? Since Week 11, his passing yards rose from about two seventy-two to nearly two seventy-five a game.
 
 SCENE 3 · CONTEXT · 0:13–0:16
-Jahmyr Gibbs sits at No. 2, the one chasing him.
+Two spots from our top three, behind teammate Jahmyr Gibbs.
 
 SCENE 4 · ASK · 0:16–0:20
-Can Brock Purdy hold off Jahmyr Gibbs at No. 1?
+Can Goff pass Gibbs and crack our top 3?
 
 QUESTION ON SCREEN
-Can Brock Purdy hold off Jahmyr Gibbs at No. 1?
+Can Goff pass Gibbs and crack our top 3?
 
 INSTAGRAM CAPTION
-Can Brock Purdy hold off Jahmyr Gibbs at No. 1? Brock Purdy is still on top of our NFL MVP board after three weeks. Full board at stingercollectibles.com.
+Can Jared Goff pass Jahmyr Gibbs and crack our top 3? Goff climbed from No. 6 to No. 5 in three weeks, joining our Front Runners. Full board at stingercollectibles.com.
 
 HASHTAGS
-#StingerNFL #BrockPurdy #NFLMVP #FTTB #MVPRace
+#StingerNFL #NFLMVP #JaredGoff #OnePride #NFLWeek14
 
 CHECKS
-First draft: passed
+First draft: the four beats total 52 words; they must total 40-50 (rewritten)
+
+POSTING CHECKLIST
+- Set reel_cover.png (frame 0, the hook frame) as the cover, not the closing question card.
+- Tag 1-2 active fan accounts for DET: (none set: add DET to FAN_ACCOUNTS in config.py)
