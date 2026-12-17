@@ -132,14 +132,33 @@ viewers in the hook (NHL: ~6 of 27 s watched), so there are four scenes, `REEL_S
 context 13–16 / ask 16–20. Frame 0 already shows the hook text, headshot, name and last week's rank (no fade-ins),
 and the rank flips to this week's by 0.8 s. The reel ends on a comment question, not a spoken URL (the URL is small
 on screen and ends the Instagram caption).
-- `reel_story.pick_story` (pure; `tests/test_reel_story.py`, run `python -m pytest tests/`) takes the first match
-  (Dec 2026, tier era): tier_change (a player joins or leaves the Front Runners), new No. 1, movers (a climb of 2+
+- `reel_story.story_menu` (pure; `tests/test_reel_story.py`, run `python -m pytest tests/`) lists every candidate
+  ranked by `REEL_STORY_WEIGHTS`, and `pick_story` takes the first that passes the rotation rule. The menu is printed,
+  saved as `story_menu` in `reel_meta.json`, and listed in the script file ("Other stories this week"), so Jeff can
+  tell another one with a `--story` file naming its `story_type`. Default order (Dec 2026, tier era): tier_change (a
+  player joins or leaves the Front Runners), new No. 1, **positional_outlier** (the only player at his position in
+  the top 10 or the Front Runners, or the only non-QB among the Front Runners; `REEL_OUTLIER_POSITIONS` order, not the
+  same player within `REEL_OUTLIER_COOLDOWN_WEEKS`; pill "ONLY WR IN OUR TOP 10"), **notable_outside** (below), movers (a climb of 2+
   within the Front Runners, 11+ into the top 10 = "into the conversation", a drop of 3+ within the Front Runners;
   from `REEL_LATE_SEASON_WEEK` on only moves of `REEL_LATE_MIN_MOVE`+), dark_horse, case_for (a Front Runner's two
   per-game stats vs the median past top-3 finisher at this point: `data/processed/frontrunner_profile.csv`), then
   head_to_head (the closest race among the Front Runners by log-odds gap, internal only; No. 1 vs No. 2 unless No. 2
   vs No. 3 is under `REEL_H2H_GAP_RATIO` of it). Rotation: a type isn't used two weeks running unless it's a tier
-  change or a new No. 1 (`reel_meta.json` keeps `story_history`). The first board of a season is case_for No. 1.
+  change or a new No. 1 (`reel_meta.json` keeps `story_history`; a one-off reel's meta for a week replaces that
+  week's weekly story, since it's what was posted).
+- **notable_outside** (`src/explain.py`): a notable player outside the top 10 (`NOTABLE_PLAYERS`, which Jeff
+  maintains, plus last season's winner and top `NOTABLE_FROM_HISTORY_TOP` vote-getters from `mvp_votes.csv`; the
+  winner first, then by rank) and the model's honest reason. The scoring step writes `board_inputs_latest.csv` (the
+  30 board players' raw season-to-date inputs) so the reel can rescore them: `gap_drivers` changes one thing at a
+  time to No. 10's level (availability = all his team's games at his own rates, TD rate, yards a game with their
+  attempts, INT rate, EPA a game, team record) and takes the one that closes the most of the log-odds gap. It must
+  close `NOTABLE_MIN_SHARE` of it and lead the next by `NOTABLE_MIN_LEAD`, and it must be more production, not less;
+  otherwise the story isn't made and the reel flags it (console, `flags` in the meta, top of the script file). The
+  board's `why_blurb` is never the reason. 2026 Week 14: Caleb Williams No. 11's TD rate matched No. 10's, and the
+  reason was his 3 missed games (the pace counts them as zeros), not his TD total. **Model quirk (Dec 2026):** more
+  passing yards on the same attempts lowers every QB's score, and one fewer INT lowers a few QBs' (`passing_yards`
+  and `td_int_ratio` have negative coefficients, collinear with attempts/EPA); realistic production never lowers
+  it. `gap_drivers` treats a "less production closes the gap" reason as a quirk. The first board of a season is case_for No. 1.
   Manual stories: `--what-if "player=…,miss_games=N[,team_record=W-L]"` (`src/publish/what_if.py`: a missed game
   counts as a zero against the 17-game pace, because pace is projected by team games; the scenario board goes only to
   `reel/reel_<name>_scenario.csv`) and `--story` files with `story_type: "numbers_vs_narrative"` (`voter_fact`; a
@@ -158,10 +177,15 @@ on screen and ends the Instagram caption).
   the milestone, and the ask is a yes/no or two-way question about it. `story_frame()` hands the script:
   - the window: the `comparison_row` week to now ("the last three weeks (Week 8 to Week 11), his last three
     games"), or "this week" with no earlier board; the hook's ranks are the window's
-  - the driver: `player` if a `REEL_FLAT_STATS` rate (passer rating, TD to INT ratio, pass YPG for QBs; yards a game for RBs/WRs; absolute amounts) moved by at least its
-    amount with his rank; else `team` if the team's win rate in the window is `REEL_TEAM_SWING` above/below its
+  - the driver: `player` if a rate (passer rating, TD to INT ratio, pass YPG for QBs; yards a game for RBs/WRs)
+    changed meaningfully with his rank: past BOTH its `REEL_MIN_CHANGE` thresholds (relative and absolute; `meaningful()`);
+    else `team` if the team's win rate in the window is `REEL_TEAM_SWING` above/below its
     rate before (3+ games); else `board` if he played no games in the window (a bye) and players ahead of him
-    dropped; else `unclear`. The script may only claim a cause the driver states.
+    dropped; else `steady` ("his numbers held steady while others moved around him", naming who moved); `unclear`
+    only with no earlier board, or when his rates moved against his rank. The script may only claim a cause the
+    driver states, and may only cite a meaningful change (below-threshold rates are marked "(steady)"; the then →
+    now cards put meaningful ones first). 2026 Week 14's Goff script gave pass yards 272 → 275 a game as the reason;
+    it's the prompt's counter-example now, and `problems()` flags a proof that cites a below-threshold change.
   - `crossed()`: the players ahead of him at the window's start who are behind him now (or, for a drop, the
     reverse), from the window-start board
   - the milestone (`milestone()`): hold No. 1; catch No. 1 from No. 2-3; the top 3 from 4-5; the top 5 from 6-10;
@@ -171,8 +195,11 @@ on screen and ends the Instagram caption).
   name somewhere, no then/since/now without a time anchor in the same sentence (`unanchored_time`: "this week",
   "Week 8", "three weeks ago", "his last three games"...), a context that doesn't repeat the hook's ranks or name
   the No. 1 (unless it's a No. 1 story or he's No. 2-3), the last beat ending with "?", no stock phrases or "my
-  model", no probability language (a completion % is fine, win % never), and 5 hashtags. The caption's site line is added in code (`caption_with_cta`): whatever site line the model wrote is cut off and "Full board at stingercollectibles.com." follows as its own sentence. The prompt carries two style examples
-  (Jeff's, edited to pass the checks; facts marked as examples only). One rewrite request; then `finish()` swaps in
+  model", no probability language (a completion % is fine, win % never), a positional_outlier saying what makes him the
+outlier, no league or voter-history claim outside `VERIFIED_FACTS` (config; each has a source note and a check
+against `mvp_winners.csv`, `render_reel.verify_facts`, tested), and 5 hashtags. The caption's site line is added in code (`caption_with_cta`): whatever site line the model wrote is cut off and "Full board at stingercollectibles.com." follows as its own sentence. The prompt carries seven style examples
+  (Jeff's, edited to pass the checks; facts marked as examples only; 6 and 7 are positional_outlier JSN and
+  notable_outside Caleb) and a labeled counter-example (the Goff line). One rewrite request; then `finish()` swaps in
   `fallback_question()` about the milestone ("Can Dak crack the top 5?"). The result, `reel_meta.json` and the script file keep the
   frame, `first_draft_problems` and `rewritten`. `render_reel --script-only` writes just the script and meta (for
   reviewing scripts on replays); a `--story` file without its own cards now gets the then-vs-now comparison too.
@@ -191,8 +218,8 @@ on screen and ends the Instagram caption).
   UI zones shaded, for layout checks. A replay folder needs the previous week replayed into it first, or everyone is
   NEW and the fallback is picked.
 - One-off reels (a correction, a feature): `render_reel --story predictions/{year}/reel/story_<name>.json` names the
-  board player and the hook, and can set before/after labels, the Proof cards, a note for the script, and a
-  hand-written script (four beats, `question`, caption, hashtags; checked like a generated one). It writes
+  board player and the hook, and can set before/after labels, the frame 0 `pill` (in place of the tier), extra
+  posting-`checklist` lines, the Proof cards, a note for the script, and a hand-written script (four beats, `question`, caption, hashtags; checked like a generated one). It writes
   `reel_<name>.*` beside the weekly files without touching them; upload the MP4 to the release by hand (the next
   weekly upload removes it). The 2026 story files (`story_cousins_correction.json`, `story_purdy_back.json`) use the
   old five-beat script and are history; rewrite one before rendering it again.

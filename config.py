@@ -109,10 +109,19 @@ REEL_MIN_CLIMB = 2         # spots gained to count as a top-5 climber
 REEL_MIN_DROP  = 3         # spots lost by a former top-5 player to count as a drop
 REEL_LOOKBACK_WEEKS = 3    # the "then" in then-vs-now: up to this many weeks back (or the path hook's week)
 # What drove the move, told to the script (reel_script.story_frame): a key rate for his position (stats.RATE_COLS)
-# that moved at least its REEL_FLAT_STATS amount (absolute) with his rank makes it his own production; otherwise a
-# team win rate in the window at least REEL_TEAM_SWING above (or below) its rate before the window, over 3+ team
-# games, makes it the team. 2026 Week 11: Dak's rating 93.2 -> 101.0 (+7.8) is his own production.
-REEL_FLAT_STATS = {"passer_rating": 5.0, "td_int": 1.0, "pass_ypg": 20.0, "total_ypg": 15.0, "rush_ypg": 10.0}
+# whose change clears BOTH its REEL_MIN_CHANGE thresholds (relative to the earlier value, and absolute), in the
+# direction of his move, makes it his own production; otherwise a team win rate in the window at least
+# REEL_TEAM_SWING above (or below) its rate before the window, over 3+ team games, makes it the team; otherwise his
+# numbers "held steady" and the players around him moved. Only a change that clears its thresholds may be cited as
+# a reason (the proof beat, the then -> now cards). 2026 Week 11: Dak's rating 93.2 -> 101.0 (+7.8, 8%) is his own
+# production; 2026 Week 14: Goff's pass yards a game 271.6 -> 274.8 (+3.2, 1%) is not a reason.
+REEL_MIN_CHANGE = {               # stat: (min relative change, min absolute change)
+    "passer_rating": (0.05, 5.0),
+    "td_int":        (0.15, 1.0),
+    "pass_ypg":      (0.05, 15.0),
+    "total_ypg":     (0.05, 15.0),
+    "rush_ypg":      (0.10, 10.0),
+}
 REEL_TEAM_SWING = 0.25
 # Players fans know by a short name: saying it counts as saying the full name (accents don't matter).
 REEL_NICKNAMES: dict = {}
@@ -187,3 +196,42 @@ REEL_HOOK_MAX_WORDS_PAIR = 12   # hook cap for two-name stories (head_to_head, w
 # Posting checklist (reel_script.txt): 1-2 active fan accounts to tag for the featured team, team code -> handles.
 # Jeff fills these in; with none for a team the checklist leaves a reminder.
 FAN_ACCOUNTS: dict = {}      # e.g. {"SF": ["@49ersfanaccount", "@ninersnation"]}
+
+# Story menu (reel_story.story_menu): every candidate story this week, ranked by these weights; the rotation rule
+# then takes the first that isn't last week's type (tier changes and new No. 1s may repeat). Positional outliers and
+# notable players outside the top 10 rank above a routine mover and below a tier change or a new No. 1.
+REEL_STORY_WEIGHTS = {
+    "tier_change": 100, "new_no1": 90, "back_to_no1": 90,
+    "positional_outlier": 70, "notable_outside": 65,
+    "top5_climber": 50, "bubble_breakthrough": 48, "top5_drop": 45,
+    "dark_horse": 40, "case_for": 30, "head_to_head": 20,
+}
+# positional_outlier: the only player at his position in the top 10 or the Front Runners, or the only non-QB in the
+# Front Runners. Rarer positions first; the same player isn't an outlier story again for this many weeks.
+REEL_OUTLIER_POSITIONS = ("WR", "RB")
+REEL_OUTLIER_COOLDOWN_WEEKS = 4
+# notable_outside: a well-known player outside the top 10, and the model's honest reason (src/explain.py: the
+# counterfactual that closes most of his gap to No. 10). Jeff maintains NOTABLE_PLAYERS (names as on the board);
+# last season's winner and top NOTABLE_FROM_HISTORY_TOP vote-getters (data/raw/mvp_votes.csv) are added automatically.
+# The reason must close at least NOTABLE_MIN_SHARE of the gap and NOTABLE_MIN_LEAD times the next reason's share;
+# otherwise (or when the reason is a model quirk, e.g. more production lowering the score) the story isn't made and
+# the reel flags it instead.
+NOTABLE_PLAYERS = ["Caleb Williams"]
+NOTABLE_FROM_HISTORY_TOP = 5
+NOTABLE_MIN_SHARE = 0.5
+NOTABLE_MIN_LEAD  = 1.5
+
+# League and voter-history claims the reel may make: only these, word for word or a close paraphrase
+# (reel_script.history_claim_problems). Each has a source note, and a "check" that tests it against
+# data/raw/mvp_winners.csv (render_reel.verify_facts; tests/test_reel_script.py asserts every one holds).
+VERIFIED_FACTS = [
+    {"fact": "No wide receiver has won the AP NFL MVP award.",
+     "source": "AP NFL MVP winners 1957-2025, data/raw/mvp_winners.csv (Pro-Football-Reference): no WR among 70 winners",
+     "check": {"no_winner_position": "WR"}},
+    {"fact": "No non-quarterback has won the AP NFL MVP award since Adrian Peterson in 2012.",
+     "source": "data/raw/mvp_winners.csv: every winner 2013-2025 is a QB; Peterson (RB) won in 2012",
+     "check": {"last_non_qb": [2012, "Adrian Peterson"]}},
+    {"fact": "Every AP NFL MVP since 2013 has been a quarterback.",
+     "source": "data/raw/mvp_winners.csv: 2013-2025 winners are all QBs",
+     "check": {"all_qb_since": 2013}},
+]

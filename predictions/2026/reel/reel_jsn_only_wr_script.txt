@@ -1,0 +1,34 @@
+NFL MVP REEL — WEEK 14, 2026
+Story: positional_outlier — 1,591 yards and 14 TDs
+Jaxon Smith-Njigba (SEA WR): No. 10 -> No. 7
+Why this story: Week 14 replacement for the auto-picked tier_change reel (Goff), with Jeff's hand-written script. Checked against board_mvp_wk14.csv: 1,591 total yards, 14 total TDs, No. 7 (No. 10 on the Week 13 board, up 3). The top 10 is 6 QBs, 3 RBs and him, the only WR.
+Video: 21 s (20 s + 1 s hold). Post this first; the board posts the next day.
+Record over the video in Instagram; add the Captions sticker (most people watch muted).
+
+SCRIPT (50 words)
+
+SCENE 1 · HOOK · 0:00–0:03
+Jaxon Smith-Njigba is the only receiver in our MVP conversation.
+
+SCENE 2 · PROOF · 0:03–0:13
+Nearly sixteen hundred total yards and fourteen touchdowns, and he climbed three spots this week to No. 7.
+
+SCENE 3 · CONTEXT · 0:13–0:16
+Every other player in our top 10 is a quarterback or running back.
+
+SCENE 4 · ASK · 0:16–0:20
+Should a receiver ever win MVP? Yes or no?
+
+QUESTION ON SCREEN
+Should a receiver ever win MVP?
+
+INSTAGRAM CAPTION
+Should a receiver ever win MVP? Jaxon Smith-Njigba is the only receiver in our top 10, up to No. 7 with nearly 1,600 total yards and 14 TDs. Every other spot belongs to a QB or RB. Full board at stingercollectibles.com.
+
+HASHTAGS
+#StingerNFL #GoHawks #JaxonSmithNjigba #NFLMVP #MVPRace
+
+POSTING CHECKLIST
+- Set reel_jsn_only_wr_cover.png (frame 0, the hook frame) as the cover, not the closing question card.
+- Tag 1-2 active fan accounts for SEA: (none set: add SEA to FAN_ACCOUNTS in config.py)
+- Location tag: Seattle, Washington.

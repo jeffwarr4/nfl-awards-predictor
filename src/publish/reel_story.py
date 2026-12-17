@@ -2,17 +2,23 @@
 Pick the one story the weekly reel tells, from this week's board and last week's ranks.
 
 Dec 2026 repositioning: the board shows whose numbers look like past MVP vote-getters, in tiers (Front Runners
-No. 1-5, In the Conversation 6-10, On the Bubble 11-15; config.TIER_RANKS). Never a prediction. Priority:
+No. 1-5, In the Conversation 6-10, On the Bubble 11-15; config.TIER_RANKS). Never a prediction. story_menu() lists
+every candidate this week ranked by config.REEL_STORY_WEIGHTS (in this order by default):
   1. tier_change          a player joins or leaves the Front Runners (joining beats leaving, then the better rank)
   2. new_no1              the No. 1 changed (back_to_no1 if he was No. 1 earlier this season)
-  3. movers               top5_climber (a climb of REEL_MIN_CLIMB+ within the Front Runners), bubble_breakthrough
+  3. positional_outlier   the only player at his position in the top 10 or the Front Runners, or the only non-QB in
+                          the Front Runners (REEL_OUTLIER_POSITIONS order, then rank; not the same player again within
+                          REEL_OUTLIER_COOLDOWN_WEEKS)
+  4. notable_outside      a notable player outside the top 10 with a clear reason from the model's scoring (computed
+                          by render_reel with src/explain.py and passed in; unclear or quirky reasons never get here)
+  5. movers               top5_climber (a climb of REEL_MIN_CLIMB+ within the Front Runners), bubble_breakthrough
                           (11+ into the top 10: "into the conversation"), top5_drop (a drop of REEL_MIN_DROP+ within
                           the Front Runners). From REEL_LATE_SEASON_WEEK on, a move under REEL_LATE_MIN_MOVE spots
                           doesn't count (late-season boards barely move; 2026 Week 12's CMC 11 -> 10).
-  4. dark_horse           this week's dark horse (src/tiers.py: the biggest 3-week rise among No. 6-10)
-  5. case_for             a Front Runner whose numbers look like past front-runners' (No. 1 unless he led last week's
+  6. dark_horse           this week's dark horse (src/tiers.py: the biggest 3-week rise among No. 6-10)
+  7. case_for             a Front Runner whose numbers look like past front-runners' (No. 1 unless he led last week's
                           reel): two of his per-game stats against the median past top-3 finisher at this point
-  6. head_to_head         the closest race among the Front Runners, by the model's log-odds gap (internal only; never
+  8. head_to_head         the closest race among the Front Runners, by the model's log-odds gap (internal only; never
                           shown): No. 1 vs No. 2 unless No. 2 vs No. 3 is under REEL_H2H_GAP_RATIO of that gap
 Rotation: a story type isn't used two weeks running (recent[0]) unless it's a tier change or a new No. 1; when every
 candidate repeats, the first one is used. The first board of a season (no previous ranks) is case_for No. 1.
@@ -34,7 +40,7 @@ import pandas as pd
 
 from config import (
     REEL_H2H_GAP_RATIO, REEL_LATE_MIN_MOVE, REEL_LATE_SEASON_WEEK, REEL_LOOKBACK_WEEKS, REEL_MIN_CLIMB, REEL_MIN_DROP,
-    TIER_RANKS, TOP_N,
+    REEL_OUTLIER_COOLDOWN_WEEKS, REEL_OUTLIER_POSITIONS, REEL_STORY_WEIGHTS, TIER_RANKS, TOP_N,
 )
 
 FR_TOP = TIER_RANKS["front_runner"][1]                       # 5
@@ -86,6 +92,8 @@ def _hook(story_type: str, prev: Optional[int], cur: int, low: Optional[Tuple[in
         return "Out of the Front Runners"
     if story_type == "dark_horse":
         return "Rising fastest outside the Front Runners"
+    if story_type == "notable_outside":
+        return "Still outside our top 10"
     return "The case for him"
 
 
@@ -244,13 +252,46 @@ def comparison_row(history: pd.DataFrame, player_id: str, week: int, lookback: i
     return None if recent.empty else recent.iloc[0]
 
 
-def pick_story(board: pd.DataFrame, prev_ranks: Dict[str, int], past_no1: frozenset = frozenset(),
+POS_WORD = {"WR": "receiver", "RB": "running back", "QB": "quarterback"}
+POS_RX = {"WR": r"\b(?:wide )?receivers?\b|\bwideouts?\b|\bWRs?\b", "RB": r"\brunning backs?\b|\bRBs?\b"}
+
+
+def positional_outliers(b: pd.DataFrame) -> List[Tuple[pd.Series, dict]]:
+    """(row, outlier facts) for each player who is the only one at his position in the top 10 or the Front Runners,
+    or the only non-QB among the Front Runners; REEL_OUTLIER_POSITIONS order (rarer first), then rank. One entry per
+    player (the wider scope, the top 10, first)."""
+    if "position" not in b.columns:
+        return []
+    out, seen = [], set()
+    for scope, n, text in (("top10", TOP_N, f"in our top {TOP_N}"), ("front_runners", FR_TOP, "among our Front Runners")):
+        group = b[b["rank"] <= n]
+        if len(group) < n:
+            continue
+        counts = group["position"].value_counts()
+        for _, r in group.iterrows():
+            pos = str(r["position"])
+            if pos == "QB" or pos not in REEL_OUTLIER_POSITIONS or counts.get(pos, 0) != 1 or r["player_id"] in seen:
+                continue
+            others = {p: int(c) for p, c in counts.items() if p != pos}
+            only_non_qb = set(others) == {"QB"}
+            seen.add(r["player_id"])
+            out.append((r, {"scope": scope, "scope_text": text, "position": pos, "word": POS_WORD.get(pos, pos),
+                            "words": POS_RX.get(pos, rf"\b{pos}\b"), "others": others, "only_non_qb": only_non_qb,
+                            "pill": f"ONLY {pos} IN OUR TOP {TOP_N}" if scope == "top10" else f"ONLY {pos} FRONT RUNNER"}))
+    order = {p: i for i, p in enumerate(REEL_OUTLIER_POSITIONS)}
+    return sorted(out, key=lambda x: (order.get(x[1]["position"], 99), int(x[0]["rank"])))
+
+
+def story_menu(board: pd.DataFrame, prev_ranks: Dict[str, int], past_no1: frozenset = frozenset(),
                lows: Optional[Dict[str, Tuple[int, int]]] = None, week: Optional[int] = None,
-               recent: Sequence[dict] = ()) -> Story:
-    """past_no1: player_ids who were No. 1 on any earlier week's board this season. A No. 1 who held the spot before
+               recent: Sequence[dict] = (), notables: Sequence[dict] = ()) -> List[Story]:
+    """Every candidate story this week, ranked by REEL_STORY_WEIGHTS (stable: within a weight, the order below).
+    past_no1: player_ids who were No. 1 on any earlier week's board this season. A No. 1 who held the spot before
     is "back_to_no1", not "new_no1" (2026 Week 10: Purdy was No. 1 in Week 6, then 3, 2, 2). lows: season_lows(),
     for the path hook. week: this board's week (the late-season mover rule). recent: the last weeks' stories, newest
-    first ([{story_type, player_key}], reel_meta.json's story_history), for the rotation rule."""
+    first ([{week, story_type, player_key}], reel_meta.json's story_history), for the rotation and cooldown rules.
+    notables: notable players outside the top 10 whose reason is clear ([{player_id, why_notable, reason, avoid,
+    cards, driver}], from render_reel.notable_candidates), best first."""
     b = board.sort_values("rank").reset_index(drop=True).copy()
     b["player_id"] = b["player_id"].astype(str)
     b["prev_rank"] = b["player_id"].map(prev_ranks)
@@ -311,14 +352,38 @@ def pick_story(board: pd.DataFrame, prev_ranks: Dict[str, int], past_no1: frozen
             candidates.append(_story("top5_drop", r, prev_of(r),
                                      f"{r['player_name']} fell {-int(r['delta'])} spots among the Front Runners", lows))
 
-    # 4. Dark horse
+    # Positional outlier: not a player who was one within the cooldown
+    cooled = {str(h.get("player_key")) for h in recent
+              if h.get("story_type") == "positional_outlier"
+              and (week is None or h.get("week") is None or int(week) - int(h["week"]) < REEL_OUTLIER_COOLDOWN_WEEKS)}
+    for r, o in positional_outliers(b):
+        if str(r["player_key"]) in cooled:
+            continue
+        s = _story("positional_outlier", r, prev_of(r),
+                   f"{r['player_name']} is the only {o['word']} {o['scope_text']}", lows, outlier=o, pill=o["pill"])
+        s.hook = f"{int(r['total_yards']):,} yards and {int(r['total_tds'])} TDs" if "total_yards" in r else s.hook
+        candidates.append(s)
+        break
+
+    # Notable player outside the top 10, with a clear reason (render_reel works it out)
+    for n in notables:
+        rows = b[b["player_id"] == str(n["player_id"])]
+        if rows.empty or int(rows.iloc[0]["rank"]) <= TOP_N:
+            continue
+        r = rows.iloc[0]
+        candidates.append(_story("notable_outside", r, prev_of(r),
+                                 f"{r['player_name']} ({n['why_notable']}) is outside our top {TOP_N}: {n['driver']}",
+                                 lows, notable=dict(n), pill=f"OUTSIDE OUR TOP {TOP_N}"))
+        break
+
+    # Dark horse
     dark = b[b.apply(is_dark, axis=1)] if "dark_horse" in b.columns else b.iloc[0:0]
     if not dark.empty:
         r = dark.iloc[0]
         candidates.append(_story("dark_horse", r, prev_of(r),
                                  f"{r['player_name']} is this week's dark horse: the biggest three-week rise among No. 6-10", lows))
 
-    # 5. The case for a Front Runner: No. 1, unless he was last week's reel
+    # The case for a Front Runner: No. 1, unless he was last week's reel
     fr = b[b["rank"] <= FR_TOP]
     pick = fr[fr["player_key"] != last.get("player_key")].iloc[0] if len(fr) > 1 else no1
     why = ("first board of the season" if first_board else
@@ -327,7 +392,7 @@ def pick_story(board: pd.DataFrame, prev_ranks: Dict[str, int], past_no1: frozen
     case.hook = f"The case for {_last(pick['player_name'])}"
     candidates.append(case)
 
-    # 6. Head-to-head: the closest race among the Front Runners
+    # Head-to-head: the closest race among the Front Runners
     pair = head_to_head_pair(b)
     if pair is not None:
         a, c, why = pair
@@ -336,8 +401,21 @@ def pick_story(board: pd.DataFrame, prev_ranks: Dict[str, int], past_no1: frozen
         s.hook = f"{_last(a['player_name'])} vs {_last(c['player_name'])}"
         candidates.append(s)
 
-    # Rotation: skip last week's story type (unless it's a tier change or a new No. 1)
-    for s in candidates:
+    weight = lambda s: REEL_STORY_WEIGHTS.get(s.story_type, 0)
+    return sorted(candidates, key=weight, reverse=True)          # stable
+
+
+def pick_story(board: pd.DataFrame, prev_ranks: Dict[str, int], past_no1: frozenset = frozenset(),
+               lows: Optional[Dict[str, Tuple[int, int]]] = None, week: Optional[int] = None,
+               recent: Sequence[dict] = (), notables: Sequence[dict] = ()) -> Story:
+    """The week's story: the first on story_menu() that isn't last week's story type (unless it's a tier change or a
+    new No. 1); when every candidate repeats, the first one."""
+    return rotate(story_menu(board, prev_ranks, past_no1, lows, week, recent, notables), recent)
+
+
+def rotate(menu: List[Story], recent: Sequence[dict] = ()) -> Story:
+    last = recent[0] if recent else {}
+    for s in menu:
         if s.story_type in UNROTATED or s.story_type != last.get("story_type"):
             return s
-    return candidates[0]
+    return menu[0]

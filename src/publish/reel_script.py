@@ -33,8 +33,8 @@ from typing import List, Optional
 import pandas as pd
 
 from config import (
-    REEL_ASK_MAX_WORDS, REEL_FLAT_STATS, REEL_HOOK_MAX_WORDS, REEL_HOOK_MAX_WORDS_PAIR, REEL_MODEL, REEL_NICKNAMES,
-    REEL_PROOF_MAX_WORDS, REEL_SCENES, REEL_TEAM_SWING, REEL_WORDS, REEL_WPS,
+    REEL_ASK_MAX_WORDS, REEL_HOOK_MAX_WORDS, REEL_HOOK_MAX_WORDS_PAIR, REEL_MODEL, REEL_NICKNAMES,
+    REEL_MIN_CHANGE, REEL_PROOF_MAX_WORDS, REEL_SCENES, REEL_TEAM_SWING, REEL_WORDS, REEL_WPS, VERIFIED_FACTS,
 )
 from src.publish.generate_captions import TEAM_HASHTAGS
 from src.publish.generate_chips import _record
@@ -62,7 +62,17 @@ LOWER_IS_BETTER: set = set()
 def key_rates(p: pd.Series) -> List[str]:
     """The per-game rates whose change says "his own numbers moved", by position (stats.RATE_COLS)."""
     cols = RATE_COLS.get(str(p.get("position", "")).upper(), RATE_COLS["QB"])
-    return [c for c in cols if c in REEL_FLAT_STATS]
+    return [c for c in cols if c in REEL_MIN_CHANGE]
+
+
+def meaningful(col: str, then: Optional[float], now: Optional[float]) -> bool:
+    """A change big enough to be a reason: it clears both REEL_MIN_CHANGE thresholds for the stat (relative to the
+    earlier value, and absolute). Goff 2026 Weeks 11-14, pass yards a game 271.6 -> 274.8: not meaningful."""
+    if col not in REEL_MIN_CHANGE or then is None or now is None or pd.isna(then) or pd.isna(now):
+        return False
+    rel, ab = REEL_MIN_CHANGE[col]
+    d = abs(float(now) - float(then))
+    return d >= ab and d / max(abs(float(then)), 1e-9) >= rel
 
 
 def prepare(row: pd.Series) -> pd.Series:
@@ -173,8 +183,9 @@ Four beats, one per scene, {lo}-{hi} words in total:
    - player: his own production. Give the one number that changed most, before and after.
    - team: his numbers were roughly flat and his team's record changed. Say so plainly ("His numbers barely moved; Miami's record did.") and give the record.
    - board: he didn't play in the window (a bye or a rest), so his numbers didn't change; the players ahead of him dropped. Say so and name who dropped.
-   - unclear: give the single biggest change in the input, and say what changed without claiming it's why he moved.
-   Only say something caused the move when the user message says so.
+   - steady: none of his numbers changed enough to matter. Say it honestly, e.g. "His numbers held steady while others moved around him," and name who moved.
+   - unclear: don't claim a cause; say plainly what our board shows.
+   Only say something caused the move when the user message says so. Only cite a change the user message gives as meaningful: a change marked (steady) is below our meaningful-change threshold, and a trivial change is never a reason.
 
 3. context (about {ctx} words): the gap to the milestone in the user message (the top 10, the top 5, No. 1, or the player directly ahead), e.g. "Five spots from our top five, and Mahomes is the one to catch." Never repeat the rank from the hook. Don't name the board leader unless the user message says the milestone is No. 1.
 
@@ -185,11 +196,14 @@ The user message gives the story type and a STORY NOTE for it. For these types, 
 - dark_horse: his numbers rose the most over three weeks among No. 6-10 on our board. Hook: name him as our dark horse.
 - case_for: why his numbers look like past {mvp} front-runners' at this point of the season; the proof compares two of his numbers with what past front-runners had. Never "the case he wins".
 - head_to_head: the closest race on our board between two players. Hook: both names. Proof: one number that favors each. Context: what separates them on our board. Ask: two-way ("Purdy or Gibbs: who finishes No. 1?").
+- positional_outlier: he's the only player at his position (or the only non-quarterback) in our top 10 or our Front Runners. Always say what makes him the outlier ("the only receiver in our MVP conversation"), and use the others' positions as the context.
+- notable_outside: a well-known player outside our top 10. The proof is the reason the STORY NOTE gives (from our model's own scoring), and nothing else; never the one-line why, never a stat the note says isn't the reason.
 - what_if: a scenario our board can measure, stated as an "if" ("If Jahmyr Gibbs misses two games, he drops out of our Front Runners."). Never say whether it will happen or how bad an injury is. Context: who moves up.
 
 One time period for the whole script. The user message gives it ("in three weeks", "his last three games", "since Week 8"). Use it in the hook, and anchor every number to it. Never write "then", "since" or "now" without saying when in the same sentence ("since Week 8", "three weeks ago").
 
-Facts: use ONLY the facts in the user message; never invent a stat, game, injury, streak or standing. {sport_facts} Never say or imply who will win, and never show or imply a probability: no "will win", "predict", "projected winner", "our pick", win %, "percent chance", "odds", "chance", "likely", "favorite", "lock", or betting language. Never say a model score or a gap between scores.
+Facts: use ONLY the facts in the user message; never invent a stat, game, injury, streak or standing. {sport_facts} League or voter-history claims (who has or hasn't won, "in history", "since 2013") only from this list, word for word or a close paraphrase:
+{verified_facts} Never say or imply who will win, and never show or imply a probability: no "will win", "predict", "projected winner", "our pick", win %, "percent chance", "odds", "chance", "likely", "favorite", "lock", or betting language. Never say a model score or a gap between scores.
 
 Season context: if the user message gives his rank by week, use it only as given. A "back_to_no1" story means he held No. 1 earlier this season and has taken it back; never call him new to No. 1.
 
@@ -219,6 +233,20 @@ Example 5, case_for (NFL):
   proof:   "His 120 passer rating beats the 107 past front-runners had at this point, and his 5.4 TD to INT ratio beats their 4.4."
   context: "That's why he's held the top of our board for four weeks."
   ask:     "Is Purdy your MVP right now?"
+Example 6, positional_outlier (NFL):
+  hook:    "Jaxon Smith-Njigba is the only receiver in our MVP conversation."
+  proof:   "Nearly sixteen hundred total yards and fourteen touchdowns, and he climbed three spots this week to No. 7."
+  context: "Every other player in our top 10 is a quarterback or running back."
+  ask:     "Should a receiver ever win MVP? Yes or no?"
+Example 7, notable_outside (NFL):
+  hook:    "Caleb Williams is still outside our top 10. Here's why."
+  proof:   "He's missed three games, and our board counts those as zeros."
+  context: "He's No. 11, right on the bubble."
+  ask:     "Does Caleb crack our top 10 before the season ends? Yes or no?"
+
+COUNTER-EXAMPLE. Never write a proof like this (2026 Week 14, Jared Goff):
+  proof:   "Since Week 11, his passing yards rose from about two seventy-two to nearly two seventy-five a game."
+  Why it's wrong: a 3-yard change is noise, not a reason. Trivial changes are never a reason. When his numbers didn't move enough to matter, say "His numbers held steady while others moved around him," and name who moved.
 
 Also write:
 - question: the comment question as on-screen text, {q_max} words or fewer, ending with "?".
@@ -247,6 +275,10 @@ SCHEMA = {
 }
 
 SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
+# How a position is said (first = the word the script uses), and the regex that counts as saying it
+POS_WORDS = {"WR": ("receiver", r"\b(?:wide )?receivers?\b|\bwideouts?\b|\bWRs?\b"),
+             "RB": ("running back", r"\brunning backs?\b|\bRBs?\b"),
+             "QB": ("quarterback", r"\bquarterbacks?\b|\bQBs?\b")}
 
 
 # ── Names ─────────────────────────────────────────────────────────────────────────────────────
@@ -309,9 +341,11 @@ def leader_allowed(story: Story) -> bool:
 
 
 def driver(p: pd.Series, then: Optional[pd.Series], start_rank: Optional[int]) -> dict:
-    """What drove the move over the window: 'player' (a key per-game stat moved at least its REEL_FLAT_STATS amount
-    with his rank), 'team' (else his team's win rate in the window is at least REEL_TEAM_SWING above or below its rate
-    before the window, over 3+ team games, the same way as his rank) or 'unclear'."""
+    """What drove the move over the window: 'player' (a key per-game stat's change cleared its REEL_MIN_CHANGE
+    thresholds, the same way as his rank), 'team' (else his team's win rate in the window is at least REEL_TEAM_SWING
+    above or below its rate before the window, over 3+ team games, the same way as his rank), 'steady' (else no rate
+    changed meaningfully: his numbers held steady while others moved around him) or 'unclear' (no earlier board, or
+    his numbers moved meaningfully but against his move). Each rate carries `meaningful`."""
     out = {"driver": "unclear", "rates": [], "team": None}
     if then is None:
         return out
@@ -325,7 +359,7 @@ def driver(p: pd.Series, then: Optional[pd.Series], start_rank: Optional[int]) -
             continue
         rel = (b - a) / max(abs(a), 1e-9)
         good = -rel if c in LOWER_IS_BETTER else rel                  # > 0: better
-        rates.append({"col": c, "then": a, "now": b, "rel": rel, "good": good})
+        rates.append({"col": c, "then": a, "now": b, "rel": rel, "good": good, "meaningful": meaningful(c, a, b)})
     out["rates"] = rates
     a, b = team_rate(team_record(then)), team_rate(team_record(p))
     if a and b and str(then.get("team")) == str(p.get("team")) and b[1] > a[1]:
@@ -334,15 +368,16 @@ def driver(p: pd.Series, then: Optional[pd.Series], start_rank: Optional[int]) -
         swing = None if before is None else in_win - before
         out["team"] = {"then": team_record(then), "now": team_record(p), "window": window_record(team_record(then), team_record(p)),
                        "games": b[1] - a[1], "swing": swing}
-    moved = [r for r in rates if abs(r["now"] - r["then"]) >= REEL_FLAT_STATS[r["col"]]
-             and (way == 0 or (r["good"] > 0) == (way > 0))]
+    moved = [r for r in rates if r["meaningful"] and (way == 0 or (r["good"] > 0) == (way > 0))]
     t = out["team"]
     if moved:
         out["driver"] = "player"
-        out["biggest"] = max(moved, key=lambda r: abs(r["now"] - r["then"]) / REEL_FLAT_STATS[r["col"]])   # vs its threshold
+        out["biggest"] = max(moved, key=lambda r: abs(r["now"] - r["then"]) / REEL_MIN_CHANGE[r["col"]][1])   # vs its threshold
     elif t and t["swing"] is not None and t["games"] >= 3 and abs(t["swing"]) >= REEL_TEAM_SWING \
             and (way == 0 or (t["swing"] > 0) == (way > 0)):
         out["driver"] = "team"
+    elif not any(r["meaningful"] for r in rates):
+        out["driver"] = "steady"          # nothing of his moved enough to be a reason
     return out
 
 
@@ -408,7 +443,9 @@ def story_frame(story: Story, board: pd.DataFrame, then: Optional[pd.Series], we
             d["bye"] = False
     return {"window": window, "say": say, "rank_line": rank_line, "start_rank": start_rank, "driver": d,
             "opener": proof_opener(week),
-            "crossed": x, "milestone": milestone(story, board), "ranks": {r for r in (start_rank, cur) if r}}
+            "crossed": x, "milestone": milestone(story, board),
+            # the hook's ranks (the context mustn't repeat them); a notable_outside hook says no rank
+            "ranks": set() if story.story_type == "notable_outside" else {r for r in (start_rank, cur) if r}}
 
 
 def proof_opener(week: int) -> str:
@@ -446,7 +483,11 @@ def frame_lines(story: Story, f: dict) -> List[str]:
                      f'already makes the reason obvious. Not any other.')
     d = f["driver"]
     rate_txt = ", ".join(f"{STAT_LABELS.get(r['col'], r['col'])} {format_stat(r['col'], r['then'])} -> "
-                         f"{format_stat(r['col'], r['now'])}" for r in d["rates"])
+                         f"{format_stat(r['col'], r['now'])}" + ("" if r.get("meaningful") else " (steady)")
+                         for r in d["rates"])
+    real = [r for r in d["rates"] if r.get("meaningful")]
+    real_txt = ", ".join(f"{STAT_LABELS.get(r['col'], r['col'])} {format_stat(r['col'], r['then'])} -> "
+                         f"{format_stat(r['col'], r['now'])}" for r in real)
     t = d["team"]
     team_txt = (f"{p['team']} was {t['then']} before the window and went {t['window']} in it ({t['now']} now)"
                 if t and t["window"] else None)
@@ -468,11 +509,21 @@ def frame_lines(story: Story, f: dict) -> List[str]:
     elif d["driver"] == "team":
         lines.append(f"What drove the move: team. His per-game numbers barely moved ({rate_txt}); {team_txt}. Say his numbers barely moved and the record changed; you may say "
                      f"our model weighs winning.")
+    elif d["driver"] == "steady":
+        who = (f" Who moved: {x_txt}." if x_txt else "")
+        lines.append("What drove the move: steady. None of his numbers changed enough to be a reason (every change "
+                     f"is below its meaningful-change threshold: {rate_txt}). Say it honestly: his numbers held steady "
+                     "while others moved around him, and name who moved." + who
+                     + " Never present any of his numbers as rising or falling, and never give a change as the cause.")
+    elif story.story_type in ("positional_outlier", "notable_outside") and not d["rates"]:
+        lines.append("What drove the move: not this story's point. The STORY NOTE above is the story; don't claim a "
+                     "cause for his move this week.")
     else:
-        lines.append("What drove the move: unclear. Give the single biggest change below and say what changed, "
-                     "without claiming it's why he moved." + (f" His per-game numbers: {rate_txt}." if rate_txt else "")
-                     + (f" Team: {team_txt}." if team_txt else ""))
-    if x and d["driver"] != "board":
+        lines.append("What drove the move: unclear. Don't claim a cause."
+                     + (f" His numbers that changed meaningfully (they moved against his rank, so they aren't why he "
+                        f"moved): {real_txt}." if real_txt else " There is no earlier board to compare with.")
+                     + " Never cite a change marked (steady)." + (f" Team: {team_txt}." if team_txt else ""))
+    if x and d["driver"] not in ("board", "steady"):
         lines.append(("Ahead of him at the start of the window, behind him now: " if climb else
                       "Behind him at the start of the window, ahead of him now: ") + x_txt
                      + ". A fact you may use; don't claim it's why he moved.")
@@ -560,6 +611,18 @@ def story_note(story: Story) -> List[str]:
         return [f"STORY NOTE: head to head, the closest race on our board ({story.reason}): No. {story.cur_rank} "
                 f"{p['player_name']} ({team_record(p)}) vs No. {int(r['rank'])} {r['player_name']} ({team_record(r)}). "
                 f"What separates them: {sep}. Never say a score or a gap."]
+    if t == "positional_outlier" and x.get("outlier"):
+        o = x["outlier"]
+        others = ", ".join(f"{n} {POS_WORDS.get(pos, (pos,))[0]}{'s' if n != 1 else ''}" for pos, n in o["others"].items())
+        return [f"STORY NOTE: {p['player_name']} is the only {o['word']} {o['scope_text']} (No. {story.cur_rank}). "
+                f"The others there: {others}. Always say what makes him the outlier (he's the only {o['word']}). "
+                f"His season: {int(p['total_yards']):,} total yards and {int(p['total_tds'])} total touchdowns."]
+    if t == "notable_outside" and x.get("notable"):
+        n = x["notable"]
+        return [f"STORY NOTE: {p['player_name']} ({n['why_notable']}) is No. {story.cur_rank}, outside our top 10. "
+                f"The reason, from our model's own scoring (the one change that would close most of his gap to No. 10): "
+                f"{n['reason']} Build the proof on that reason and nothing else; don't use the one-line why as the "
+                "reason." + (f" {n['avoid']}" if n.get("avoid") else "")]
     if t == "what_if" and x.get("what_if"):
         w = x["what_if"]
         return [f"STORY NOTE: WHAT IF ({w['label']}). Our board with that scenario applied: {p['player_name']} goes from "
@@ -596,6 +659,8 @@ def then_now_lines(p: pd.Series, then: pd.Series, week: int) -> List[str]:
         lines.append(rec)
     cols = RATE_COLS.get(str(p.get("position", "")).upper(), RATE_COLS["QB"])
     stats = [f"{STAT_LABELS.get(c, c)} {format_stat(c, then[c])} -> {format_stat(c, p[c])}"
+             + ("" if c not in REEL_MIN_CHANGE or meaningful(c, float(then[c]), float(p[c]))
+                else " (steady: below the meaningful-change threshold; never a reason)")
              for c in cols if c in then and c in p and pd.notna(then[c]) and pd.notna(p[c])]
     if stats:
         lines.append("- His rates (season to date): " + ", ".join(stats))
@@ -707,6 +772,100 @@ def context_problems(context: str, story: Story, board: pd.DataFrame, ranks: set
     return out
 
 
+# How a proof names each rate, and the words that say a number changed (trivial_change_problems)
+STAT_WORDS = {
+    "passer_rating": re.compile(r"\brating\b", re.IGNORECASE),
+    "td_int": re.compile(r"\btd(?:s)? ?(?:to|:) ?int\b|\btouchdowns? (?:per|for every|to every) (?:pick|interception)"
+                         r"|\bratio\b", re.IGNORECASE),
+    "pass_ypg": re.compile(r"\bpass(?:ing)? yards\b|\byards (?:a|per) game\b", re.IGNORECASE),
+    "total_ypg": re.compile(r"\byards (?:a|per) game\b|\byards a night\b", re.IGNORECASE),
+    "rush_ypg": re.compile(r"\brush(?:ing)? yards\b|\byards on the ground\b", re.IGNORECASE),
+}
+CHANGE_WORD = re.compile(r"\b(?:rose|rise[sn]?|rising|up|climbed|jumped|improved|increased|grew|fell|dropped|down|"
+                         r"dipped|slipped|declined|went)\b|\bfrom\b.+\bto\b", re.IGNORECASE)
+
+
+def trivial_change_problems(proof: str, frame: Optional[dict]) -> List[str]:
+    """A proof sentence that presents a below-threshold change (REEL_MIN_CHANGE) as what moved: it names a steady
+    stat with a change word, and no meaningful stat shares the words. 2026 Week 14: "his passing yards rose from about
+    two seventy-two to nearly two seventy-five a game"."""
+    rates = ((frame or {}).get("driver") or {}).get("rates") or []
+    steady = [r for r in rates if not r.get("meaningful")]
+    real = [r for r in rates if r.get("meaningful")]
+    out = []
+    for sent in sentences(proof):
+        if not CHANGE_WORD.search(sent):
+            continue
+        for r in steady:
+            rx = STAT_WORDS.get(r["col"])
+            if rx and rx.search(sent) and not any(STAT_WORDS.get(m["col"]) and STAT_WORDS[m["col"]].search(sent)
+                                                    for m in real):
+                lab = STAT_LABELS.get(r["col"], r["col"])
+                out.append(f'the proof cites a trivial change as a reason ("{sent}"): {lab} '
+                           f'{format_stat(r["col"], r["then"])} -> {format_stat(r["col"], r["now"])} is below its '
+                           "meaningful-change threshold. Say his numbers held steady while others moved around him, "
+                           "and name who moved")
+                break
+    return out
+
+
+_STOP = set("a an the and or of in on to for his her has have had is are was were be been by at as it its that this "
+            "with not ever any award nfl ap".split())
+_NEG = re.compile(r"\b(?:no|never|nobody|none|not|hasn'?t|haven'?t|without)\b", re.IGNORECASE)
+HISTORY_CLAIM = re.compile(r"\b(?:won|wins?|winners?|in history|all-time|since (?:19|20)\d\d)\b", re.IGNORECASE)
+AWARD_WORD = re.compile(r"\b(?:mvp|award|ap)\b|\bsince (?:19|20)\d\d\b", re.IGNORECASE)
+# Words that change what a claim says: positions and years. A claim may only use the ones its fact uses.
+_SPECIFIC = re.compile(r"^(?:receiver|wide|quarterback|non\w+|back|running|rb|wr|qb|tight|end|defensive|kicker|\d{4})$")
+
+
+_ABBR = {"qb": "quarterback", "qbs": "quarterback", "nonqb": "nonquarterback", "wr": "receiver", "wrs": "receiver",
+         "wideout": "receiver", "rb": "back", "rbs": "back"}
+
+
+def _content_words(text: str) -> set:
+    words = re.findall(r"[a-z0-9]+", re.sub(r"\bnon[- ]", "non", fold(text).lower()))
+    words = [_ABBR.get(w, w) for w in words]
+    return {w[:-1] if w.endswith("s") and len(w) > 3 else w for w in words if w not in _STOP and len(w) > 1}
+
+
+def _matches_fact(sent: str, fact: str) -> bool:
+    """A close paraphrase: most of the claim's words are the fact's, it names no position or year the fact
+    doesn't, and it says the same thing about it (a "no"/"never" claim only matches a "no" fact)."""
+    s, f = _content_words(sent) - {"no"}, _content_words(fact) - {"no"}
+    if not s:
+        return False
+    if any(_SPECIFIC.match(w) and w not in f for w in s):
+        return False
+    if bool(_NEG.search(sent)) != bool(_NEG.search(fact)):
+        return False
+    return len(s & f) / len(s) >= 0.6
+
+
+def history_claim_problems(texts: List[str]) -> List[str]:
+    """A league or voter-history claim (won / winner / in history / since YEAR, about the MVP or an award) that isn't
+    one of config.VERIFIED_FACTS, word for word or a close paraphrase (_matches_fact). Questions aren't claims
+    ("Should a receiver ever win MVP?")."""
+    out = []
+    for t in texts:
+        for sent in sentences(t or ""):
+            if sent.rstrip().endswith("?") or not (HISTORY_CLAIM.search(sent) and AWARD_WORD.search(sent)):
+                continue
+            if not any(_matches_fact(sent, f["fact"]) for f in VERIFIED_FACTS):
+                out.append(f'history claim not in VERIFIED_FACTS: "{sent}". Use only a listed fact, or cut it')
+    return out
+
+
+def outlier_problems(by_scene: dict, story: Story) -> List[str]:
+    """positional_outlier: the voiceover must say what makes him the outlier ("only" and his position)."""
+    o = story.extra.get("outlier") or {}
+    spoken = " ".join(by_scene.values())
+    word = o.get("words")
+    if word and not (re.search(r"\bonly\b", spoken, re.IGNORECASE) and re.search(word, spoken, re.IGNORECASE)):
+        return [f'say what makes him the outlier: he\'s the only {o.get("word", "player at his position")} '
+                f'{o.get("scope_text", "")}'.rstrip()]
+    return []
+
+
 def problems(data: dict, story: Optional[Story] = None, board: Optional[pd.DataFrame] = None,
              frame: Optional[dict] = None) -> List[str]:
     """Everything wrong with a script, as instructions the model can act on. Empty when it's fine. The name and
@@ -759,6 +918,8 @@ def problems(data: dict, story: Optional[Story] = None, board: Optional[pd.DataF
         out.append(f"remove probability/betting language: {', '.join(hits)}")
     if frame is not None and frame.get("opener"):
         out += opener_problems(by_scene.get("proof", ""), frame.get("opener"))
+    out += trivial_change_problems(by_scene.get("proof", ""), frame)
+    out += history_claim_problems([b.get("text", "") for b in beats] + [data.get("instagram_caption", "")])
     if len(data.get("hashtags") or []) != 5:
         out.append("exactly 5 hashtags")
     if story is not None and story.story_type == "what_if":
@@ -768,11 +929,14 @@ def problems(data: dict, story: Optional[Story] = None, board: Optional[pd.DataF
             out.append('the hook states the scenario as an "if" ("If Jahmyr Gibbs misses two games, ...")')
     if story is not None:
         out += name_problems(by_scene, story.player)
+        if story.story_type == "positional_outlier":
+            out += outlier_problems(by_scene, story)
         if story.rival is not None:
             out += [w.replace("his full name", "the other player's full name").replace("must name him", "must name both players")
                     for w in name_problems(by_scene, story.rival)]
         if board is not None:
-            ranks = (frame or {}).get("ranks") or {r for r in (story.prev_rank, story.cur_rank) if r}
+            ranks = (set() if story.story_type == "notable_outside"          # its hook says no rank
+                     else (frame or {}).get("ranks") or {r for r in (story.prev_rank, story.cur_rank) if r})
             out += context_problems(by_scene.get("context", ""), story, board, ranks)
     return out
 
@@ -783,7 +947,7 @@ def system_prompt() -> str:
         sport=SPORT, mvp=MVP, lo=REEL_WORDS[0], hi=REEL_WORDS[1], cta=CTA_LINE, hook_max=REEL_HOOK_MAX_WORDS,
         proof_max=REEL_PROOF_MAX_WORDS, ask_max=REEL_ASK_MAX_WORDS, q_max=QUESTION_MAX_WORDS,
         ctx=round((REEL_SCENES[2][2] - REEL_SCENES[2][1]) * REEL_WPS), sport_facts=SPORT_FACTS,
-        stinger_tag=STINGER_TAG)
+        stinger_tag=STINGER_TAG, verified_facts="\n".join(f"- {f['fact']}" for f in VERIFIED_FACTS))
 
 
 def _ask(client, message: str) -> dict:

@@ -1,0 +1,55 @@
+{
+  "sport": "nfl",
+  "season": 2026,
+  "through_week": 14,
+  "stats_through": "Week 14",
+  "story_type": "positional_outlier",
+  "hook": "1,591 yards and 14 TDs",
+  "reason": "Week 14 replacement for the auto-picked tier_change reel (Goff), with Jeff's hand-written script. Checked against board_mvp_wk14.csv: 1,591 total yards, 14 total TDs, No. 7 (No. 10 on the Week 13 board, up 3). The top 10 is 6 QBs, 3 RBs and him, the only WR.",
+  "player": {
+    "player_name": "Jaxon Smith-Njigba",
+    "team": "SEA",
+    "position": "WR",
+    "player_key": "jaxon_smith_njigba_sea"
+  },
+  "prev_rank": 10,
+  "cur_rank": 7,
+  "season_ranks": "Week 6: not on the board, Week 7: not on the board, Week 8: No. 11, Week 9: No. 13, Week 10: No. 9, Week 11: No. 9, Week 12: No. 9, Week 13: No. 10",
+  "stat_chips": [
+    {
+      "label": "Total yards",
+      "value": "1,591"
+    },
+    {
+      "label": "Total TDs",
+      "value": "14"
+    },
+    {
+      "label": "Our top 10",
+      "value": "6 QB · 3 RB · 1 WR"
+    }
+  ],
+  "compare_week": null,
+  "question": "Should a receiver ever win MVP?",
+  "script_frame": null,
+  "first_draft_problems": null,
+  "rewritten": null,
+  "captions": [],
+  "instagram_caption": "Should a receiver ever win MVP? Jaxon Smith-Njigba is the only receiver in our top 10, up to No. 7 with nearly 1,600 total yards and 14 TDs. Every other spot belongs to a QB or RB. Full board at stingercollectibles.com.",
+  "hashtags": [
+    "#StingerNFL",
+    "#GoHawks",
+    "#JaxonSmithNjigba",
+    "#NFLMVP",
+    "#MVPRace"
+  ],
+  "script_model": "hand-written",
+  "script_words": 50,
+  "warnings": [],
+  "video": "reel_jsn_only_wr.mp4",
+  "duration_s": 21,
+  "release_tag": "reel-latest",
+  "release_asset": "nfl_reel_jsn_only_wr_2026_wk14.mp4",
+  "cover": "reel_jsn_only_wr_cover.png",
+  "updated_utc": "2026-12-16 17:40"
+}

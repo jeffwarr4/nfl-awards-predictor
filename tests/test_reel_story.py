@@ -229,3 +229,63 @@ def test_comparison_row_covers_the_hooks_move():
     # a drop (No. 2 -> No. 9): the earliest board where he was No. 2 or better
     h = pd.DataFrame({"week": [5, 6, 7], "player_id": ["k", "k", "k"], "rank": [4, 1, 2]})
     assert int(comparison_row(h, "k", 8, prev_rank=2, cur_rank=9)["week"]) == 6
+
+
+# ── Story menu, positional_outlier, notable_outside (Dec 2026) ──
+from src.publish.reel_story import positional_outliers, rotate, story_menu  # noqa: E402
+
+WK14 = "predictions/2026/board_mvp_wk{:02d}.csv"
+
+
+def _real(week):
+    return pd.read_csv(WK14.format(week), dtype={"player_id": str})
+
+
+def _wk14_menu(recent=(), notables=()):
+    b14, b13 = _real(14), _real(13)
+    prev = dict(zip(b13["player_id"], b13["rank"]))
+    return story_menu(b14, prev, week=14, recent=recent, notables=notables)
+
+
+def test_week14_outliers_wr_before_rb():
+    out = positional_outliers(_real(14))
+    assert [(r["player_name"], o["scope"]) for r, o in out] == [("Jaxon Smith-Njigba", "top10"),
+                                                                 ("Jahmyr Gibbs", "front_runners")]
+    o = out[0][1]
+    assert o["others"] == {"QB": 6, "RB": 3} and o["pill"] == "ONLY WR IN OUR TOP 10"
+    assert out[1][1]["only_non_qb"]
+
+
+def test_week14_menu_ranking():
+    caleb = {"player_id": "00-0039918", "why_notable": "a player fans expect", "driver": "availability"}
+    menu = _wk14_menu(notables=[caleb])
+    kinds = [(s.story_type, s.player["player_name"]) for s in menu]
+    assert kinds[:3] == [("tier_change", "Jared Goff"), ("positional_outlier", "Jaxon Smith-Njigba"),
+                         ("notable_outside", "Caleb Williams")]
+    weights = [__import__("config").REEL_STORY_WEIGHTS[s.story_type] for s in menu]
+    assert weights == sorted(weights, reverse=True)
+    jsn = menu[1]
+    assert jsn.extra["pill"] == "ONLY WR IN OUR TOP 10" and jsn.hook == "1,591 yards and 14 TDs"
+
+
+def test_outlier_cooldown_and_rotation():
+    jsn = {"week": 14, "story_type": "positional_outlier", "player_key": "jaxon_smith_njigba_sea"}
+    menu = _wk14_menu(recent=[jsn])
+    outliers = [s for s in menu if s.story_type == "positional_outlier"]
+    assert [s.player["player_name"] for s in outliers] == ["Jahmyr Gibbs"]     # JSN cooled down; next outlier
+    # A stale entry (4+ weeks back) doesn't cool him down
+    menu = story_menu(_real(14), dict(zip(_real(13)["player_id"], _real(13)["rank"])), week=18,
+                      recent=[{**jsn, "week": 14}])
+    assert any(s.player["player_name"] == "Jaxon Smith-Njigba" for s in menu if s.story_type == "positional_outlier")
+
+
+def test_notable_inside_the_top_10_is_ignored():
+    jsn = {"player_id": "00-0038543", "why_notable": "x", "driver": "availability"}   # No. 7
+    assert not any(s.story_type == "notable_outside" for s in _wk14_menu(notables=[jsn]))
+
+
+def test_rotation_skips_last_weeks_type_but_not_tier_change():
+    menu = _wk14_menu()
+    assert rotate(menu, [{"story_type": "tier_change"}]).story_type == "tier_change"
+    no_tier = [s for s in menu if s.story_type != "tier_change"]
+    assert rotate(no_tier, [{"story_type": "positional_outlier"}]).story_type != "positional_outlier"
