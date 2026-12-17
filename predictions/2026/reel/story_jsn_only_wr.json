@@ -1,0 +1,55 @@
+{
+  "name": "jsn_only_wr",
+  "story_type": "positional_outlier",
+  "player_name": "Jaxon Smith-Njigba",
+  "prev_rank": 10,
+  "hook": "1,591 yards and 14 TDs",
+  "pill": "ONLY WR IN OUR TOP 10",
+  "checklist": [
+    "Location tag: Seattle, Washington."
+  ],
+  "note": "Week 14 replacement for the auto-picked tier_change reel (Goff), with Jeff's hand-written script. Checked against board_mvp_wk14.csv: 1,591 total yards, 14 total TDs, No. 7 (No. 10 on the Week 13 board, up 3). The top 10 is 6 QBs, 3 RBs and him, the only WR.",
+  "cards": [
+    [
+      "Total yards",
+      "1,591"
+    ],
+    [
+      "Total TDs",
+      "14"
+    ],
+    [
+      "Our top 10",
+      "6 QB · 3 RB · 1 WR"
+    ]
+  ],
+  "script": {
+    "beats": [
+      {
+        "scene": "hook",
+        "text": "Jaxon Smith-Njigba is the only receiver in our MVP conversation."
+      },
+      {
+        "scene": "proof",
+        "text": "Nearly sixteen hundred total yards and fourteen touchdowns, and he climbed three spots this week to No. 7."
+      },
+      {
+        "scene": "context",
+        "text": "Every other player in our top 10 is a quarterback or running back."
+      },
+      {
+        "scene": "ask",
+        "text": "Should a receiver ever win MVP? Yes or no?"
+      }
+    ],
+    "question": "Should a receiver ever win MVP?",
+    "instagram_caption": "Should a receiver ever win MVP? Jaxon Smith-Njigba is the only receiver in our top 10, up to No. 7 with nearly 1,600 total yards and 14 TDs. Every other spot belongs to a QB or RB. Full board at stingercollectibles.com",
+    "hashtags": [
+      "#StingerNFL",
+      "#GoHawks",
+      "#JaxonSmithNjigba",
+      "#NFLMVP",
+      "#MVPRace"
+    ]
+  }
+}

@@ -319,6 +319,15 @@ def add_tiers(deep: pd.DataFrame, outdir: Path, week: int) -> pd.DataFrame:
     return deep
 
 
+def write_board_inputs(board: pd.DataFrame, outdir: Path) -> Path:
+    """The board players' raw season-to-date model inputs (src/explain.py: the reel's notable_outside reason
+    rescores them). Same players and order as board_mvp_latest.csv; actual totals, not the pace projection."""
+    from src.explain import INPUT_COLS, INPUTS_FILE
+    path = Path(outdir) / INPUTS_FILE
+    board.head(BOARD_DEPTH).reindex(columns=INPUT_COLS).to_csv(path, index=False)
+    return path
+
+
 def write_candidates(board: pd.DataFrame, path: Path) -> None:
     pool = board.head(CANDIDATE_POOL)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -406,6 +415,7 @@ def run(season: int = CURRENT_YEAR, through_week: int | None = None,
     print(top[show].to_string(index=False))
     print(f"\nSaved -> {latest}")
     print(f"Saved -> {board_latest} ({len(deep)} deep)")
+    print(f"Saved -> {write_board_inputs(board, outdir)}")
     write_check_inputs(outdir, board, log, info, season, week, deep["updated_utc"].iloc[0],
                        replay=through_week is not None)
 

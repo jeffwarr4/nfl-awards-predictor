@@ -35,21 +35,22 @@ import sys
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw
 
 from config import (
-    BOARD_BACKGROUND, CURRENT_PRED_DIR, DATA_PROC, FAN_ACCOUNTS, REEL_FPS, REEL_HOLD_S, REEL_MODEL, REEL_SAFE_BOTTOM,
-    REEL_SAFE_LEFT, REEL_SAFE_RIGHT, REEL_SAFE_TOP, REEL_SCENES, REEL_SIZE, TOP_N,
+    BOARD_BACKGROUND, CURRENT_PRED_DIR, DATA_PROC, FAN_ACCOUNTS, MVP_VOTES_CSV, MVP_WINNERS_CSV,
+    NOTABLE_FROM_HISTORY_TOP, NOTABLE_PLAYERS, REEL_FPS, REEL_HOLD_S, REEL_MODEL, REEL_SAFE_BOTTOM,
+    REEL_SAFE_LEFT, REEL_SAFE_RIGHT, REEL_SAFE_TOP, REEL_SCENES, REEL_SIZE, TOP_N, VERIFIED_FACTS,
 )
 from src.publish.generate_chips import _record
-from src.publish.reel_script import fallback_question, finish, generate_reel_script
+from src.publish.reel_script import fallback_question, finish, fold, generate_reel_script, meaningful
 from src.publish.reel_story import (
-    Story, case_stats, comparison_row, load_history, load_prev_ranks, pair_stats, pick_story, rank_history,
-    season_lows,
+    Story, case_stats, comparison_row, load_history, load_prev_ranks, pair_stats, rank_history, rotate,
+    season_lows, story_menu,
 )
 from src.publish.render_graphics import (
     BLACK, DOWN, GOLD, GREY, HEADSHOTS_DIR, UP, WHITE, _font, circle_headshot, draw_movement, fit_text,
@@ -302,8 +303,11 @@ def banner(width: int) -> Image.Image:
 TIER_PILLS = {"front_runner": "FRONT RUNNER", "conversation": "IN THE CONVERSATION", "bubble": "ON THE BUBBLE"}
 
 
-def tier_label(story: Story) -> str:
-    """The pill on frame 0: DARK HORSE / WHAT IF for those stories, else the featured player's tier."""
+def tier_label(story: Story, custom: bool = True) -> str:
+    """The pill on frame 0: the story's own "pill" if it has one (a story file, positional_outlier,
+    notable_outside), DARK HORSE / WHAT IF for those stories, else the featured player's tier."""
+    if custom and story.extra.get("pill"):
+        return str(story.extra["pill"]).upper()
     if story.story_type == "dark_horse":
         return "DARK HORSE"
     if story.story_type == "what_if":
@@ -346,6 +350,8 @@ class Reel:
         self.rival = story.rival             # head_to_head: the other player (split-screen scenes)
         self.what_if = story.extra.get("what_if")
         self.tier_label = tier_label(story)
+        if story.extra.get("pill") and text_img(self.tier_label, "agency_bold", 52, BLACK).width + 56 > MAX_W:
+            self.tier_label = tier_label(story, custom=False)        # too wide for the pill: the tier instead
         self.scenes = [(name, start, end, getattr(self, f"scene_{name}")) for name, start, end in REEL_SCENES]
 
     def pill(self, c: Image.Image, text: str, cx: int, y: int, size: int = 52):
@@ -675,7 +681,8 @@ def save_frames(reel: Reel, frames_dir: Path) -> List[Path]:
 
 
 def script_text(story: Story, script: Optional[dict], season: int, week: int, cards: List[tuple],
-                board: Optional[pd.DataFrame] = None, stem: str = "reel") -> str:
+                board: Optional[pd.DataFrame] = None, stem: str = "reel", menu: Sequence[Story] = (),
+                flags: Sequence[str] = ()) -> str:
     p = story.player
     prev = f"No. {story.prev_rank}" if story.prev_rank else "NEW"
     lines = [f"NFL MVP REEL — WEEK {week}, {season}" + ("" if story.labels[0] == "LAST WEEK" else f" ({story.story_type})"),
@@ -685,6 +692,12 @@ def script_text(story: Story, script: Optional[dict], season: int, week: int, ca
              f"Video: {DURATION} s ({REEL_SCENES[-1][2]} s + {REEL_HOLD_S} s hold). Post this first; the board posts the next day.",
              "Record over the video in Instagram; add the Captions sticker (most people watch muted).",
              ""]
+    if flags:
+        lines += ["FLAGGED FOR YOU (not made into a story)", *[f"- {fl}" for fl in flags], ""]
+    others = [s for s in menu if s is not story]
+    if others:
+        lines += ["Other stories this week (ranked; tell one with a --story file): " + "; ".join(
+            f"{s.story_type} {s.player['player_name']} ({s.reason})" for s in others), ""]
     if not script:
         lines += ["(No narration: the script step was skipped or failed.)",
                   f"Stat cards on screen: {', '.join(f'{l} {v}' for l, v in cards)}",
@@ -720,7 +733,7 @@ def posting_checklist(story: Story, stem: str = "reel") -> List[str]:
         handles = list(FAN_ACCOUNTS.get(team, []))[:2]
         lines.append(f"- Tag 1-2 active fan accounts for {team}: " + (" ".join(handles) if handles else
                      f"(none set: add {team} to FAN_ACCOUNTS in config.py)"))
-    return lines
+    return lines + [f"- {item}" for item in story.extra.get("checklist", [])]   # a story file's own items
 
 
 def _story_from_file(spec: dict, board: pd.DataFrame) -> Story:
@@ -730,7 +743,8 @@ def _story_from_file(spec: dict, board: pd.DataFrame) -> Story:
         raise SystemExit(f"{spec['player_name']} isn't on this board")
     row = rows.iloc[0]
     return Story(spec.get("story_type", "feature"), row, spec.get("prev_rank"), int(spec.get("cur_rank", row["rank"])),
-                 spec["hook"], spec.get("note", ""), tuple(spec.get("labels", ("LAST WEEK", "THIS WEEK"))))
+                 spec["hook"], spec.get("note", ""), tuple(spec.get("labels", ("LAST WEEK", "THIS WEEK"))),
+                 extra={k: spec[k] for k in ("pill", "checklist") if spec.get(k)})
 
 
 def _prepared_script(spec: dict, story: Story, board: Optional[pd.DataFrame] = None) -> dict:
@@ -755,10 +769,10 @@ def then_now_cards(p: pd.Series, then: pd.Series) -> List[tuple]:
 
     up = int(p["rank"]) <= int(then["rank"])           # a climb (or a hold): show the rates that improved first
 
-    def moved(c):
+    def moved(c):          # meaningful changes (REEL_MIN_CHANGE) first: a steady stat is only filler
         a, b = float(then[c]), float(p[c])
         better = (b < a) if c == "gaa" else (b > a)
-        return (better == up, abs(b - a) / max(abs(a), 1e-9))
+        return (meaningful(c, a, b), better == up, abs(b - a) / max(abs(a), 1e-9))
 
     for c in sorted(cols, key=moved, reverse=True)[: 3 - len(cards)]:
         cards.append((REEL_LABELS.get(c, c), f"{format_stat(c, then[c])} {ARROW_WORD} {format_stat(c, p[c])}"))
@@ -773,15 +787,28 @@ STORY_HISTORY_KEEP = 4
 
 def story_history(outdir: Path, week: int) -> List[dict]:
     """Earlier weeks' reel stories, newest first, from the weekly reel_meta.json's story_history (a same-week rerun
-    doesn't count its own week). Empty in a replay folder."""
-    meta = Path(outdir) / "reel" / "reel_meta.json"
-    if not meta.exists():
-        return []
-    try:
-        hist = json.loads(meta.read_text(encoding="utf-8")).get("story_history") or []
-    except (ValueError, OSError):
-        return []
-    return [h for h in hist if int(h.get("week", 0)) < int(week)]
+    doesn't count its own week). A one-off reel (reel_<name>_meta.json) for a week replaces that week's weekly story:
+    it's the one that was posted. Empty in a replay folder."""
+    reel = Path(outdir) / "reel"
+    meta = reel / "reel_meta.json"
+    hist = []
+    if meta.exists():
+        try:
+            hist = json.loads(meta.read_text(encoding="utf-8")).get("story_history") or []
+        except (ValueError, OSError):
+            hist = []
+    by_week = {int(h.get("week", 0)): h for h in hist}
+    one_offs = []
+    for m in reel.glob("reel_*_meta.json") if reel.exists() else []:
+        try:
+            d = json.loads(m.read_text(encoding="utf-8"))
+            one_offs.append((str(d.get("updated_utc", "")), {"week": int(d["through_week"]), "story_type": d["story_type"],
+                                                             "player_key": d["player"]["player_key"], "one_off": m.name}))
+        except (ValueError, OSError, KeyError, TypeError):
+            continue
+    for _, h in sorted(one_offs, key=lambda x: x[0]):                  # the latest one-off of a week wins
+        by_week[h["week"]] = h
+    return [by_week[w] for w in sorted(by_week, reverse=True) if w < int(week)]
 
 
 def add_story_facts(story: Story, board: pd.DataFrame, week: int) -> Optional[List[tuple]]:
@@ -795,6 +822,14 @@ def add_story_facts(story: Story, board: pd.DataFrame, week: int) -> Optional[Li
         if story.extra["case"]:
             return [(c["label"], f"{format_stat_value(c['his'])} vs {format_stat_value(c['past'])}")
                     for c in story.extra["case"]]
+    if story.story_type == "positional_outlier" and story.extra.get("outlier"):
+        o, p = story.extra["outlier"], story.player
+        mix = " · ".join(f"{n} {pos}" for pos, n in sorted({**o["others"], o["position"]: 1}.items(),
+                                                          key=lambda kv: (-kv[1], kv[0])))
+        return [("Total yards", f"{int(p['total_yards']):,}"), ("Total TDs", f"{int(p['total_tds'])}"),
+                ("Our top 10" if o["scope"] == "top10" else "Front Runners", mix)]
+    if story.story_type == "notable_outside" and story.extra.get("notable"):
+        return [tuple(c) for c in story.extra["notable"]["cards"]]
     if story.story_type == "head_to_head" and story.rival is not None:
         story.extra["pair"] = pair_stats(story.player, story.rival, board)
         return [(c["label"], f"{format_stat_value(c['a'])} | {format_stat_value(c['b'])}") for c in story.extra["pair"]]
@@ -879,10 +914,103 @@ def check_voter_fact(fact: str) -> str:
             else f"fact check (mvp_winners.csv): non-QB winners from {year} on: {names}.")
 
 
+def notable_candidates(outdir: Path, board: pd.DataFrame, season: int) -> tuple:
+    """Notable players outside the top 10 (config.NOTABLE_PLAYERS, plus last season's winner and top
+    NOTABLE_FROM_HISTORY_TOP vote-getters) and the model's reason for each (src/explain.py, against No. 10).
+    Returns (clear: [{player_id, player_name, why_notable, driver, reason, avoid, cards, explain}], best first;
+    flags: [text] for players whose reason is unclear or a model quirk, never made into a story). Needs
+    board_inputs_latest.csv from the scoring step; without it, nothing (and a flag)."""
+    from src.explain import gap_drivers, load_inputs, load_model, notable_names, reason_text
+    names = notable_names(season, list(NOTABLE_PLAYERS), MVP_VOTES_CSV, MVP_WINNERS_CSV, NOTABLE_FROM_HISTORY_TOP)
+    b = board.sort_values("rank")
+    folded = {fold(n).lower(): n for n in names}
+    hits = [r for _, r in b.iterrows() if fold(str(r["player_name"])).lower() in folded and int(r["rank"]) > TOP_N]
+    if not hits:
+        return [], []
+    inputs = load_inputs(outdir)
+    if inputs is None:
+        return [], [f"notable_outside skipped: no {outdir.name}/board_inputs_latest.csv (rerun the scoring step)"]
+    inputs = inputs.assign(player_id=inputs["player_id"].astype(str)).set_index("player_id")
+    cut_row = b[b["rank"] == TOP_N]
+    if cut_row.empty or str(cut_row.iloc[0]["player_id"]) not in inputs.index:
+        return [], ["notable_outside skipped: No. 10 isn't in board_inputs_latest.csv"]
+    cutoff = inputs.loc[str(cut_row.iloc[0]["player_id"])]
+    model = load_model()
+    clear, flags = [], []
+    for r in hits:
+        pid = str(r["player_id"])
+        why = names[folded[fold(str(r["player_name"])).lower()]]
+        if pid not in inputs.index:
+            flags.append(f"notable_outside: {r['player_name']} isn't in board_inputs_latest.csv")
+            continue
+        row = inputs.loc[pid]
+        d = gap_drivers(row, cutoff, model)
+        summary = {"status": d["status"], "driver": d["driver"], "why": d["why"], "gap": round(d["gap"], 3),
+                   "options": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in o.items()}
+                               for o in d["options"]],
+                   "quirks": d.get("quirks", []),
+                   "contribution_gap_top": dict(list(d["contribution_gap"].items())[:6])}
+        if d["status"] != "clear":
+            flags.append(f"notable_outside NOT generated for {r['player_name']} (No. {int(r['rank'])}, {why}): "
+                         f"{d['status']}: {d['why']}. Check it before telling this story by hand.")
+            continue
+        reason, avoid, cards = reason_text(row, cutoff, d)
+        clear.append({"player_id": pid, "player_name": str(r["player_name"]), "why_notable": why,
+                      "driver": d["driver"], "reason": reason, "avoid": avoid, "cards": cards, "explain": summary})
+    first = sorted(clear, key=lambda n: (0 if n["why_notable"].endswith(" MVP") else 1,
+                                         int(b.loc[b["player_id"].astype(str) == n["player_id"], "rank"].iloc[0])))
+    return first, flags
+
+
+def _menu_story_facts(story: Story, outdir: Path, board: pd.DataFrame, season: int) -> List[str]:
+    """A story file whose story_type is positional_outlier or notable_outside gets that story's facts (the outlier,
+    or the model's reason) as the weekly menu would, unless it brings its own. Returns flags."""
+    from src.publish.reel_story import positional_outliers
+    pid = str(story.player["player_id"])
+    if story.story_type == "positional_outlier" and "outlier" not in story.extra:
+        o = next((o for r, o in positional_outliers(board) if str(r["player_id"]) == pid), None)
+        if o is None:
+            return [f"{story.player['player_name']} isn't a positional outlier on this board"]
+        story.extra["outlier"] = o
+        story.extra.setdefault("pill", o["pill"])
+    if story.story_type == "notable_outside" and "notable" not in story.extra:
+        clear, flags = notable_candidates(outdir, board, season)
+        n = next((n for n in clear if n["player_id"] == pid), None)
+        if n is None:
+            return flags or [f"{story.player['player_name']}: no clear reason from the model (or not notable)"]
+        story.extra["notable"] = n
+        story.extra.setdefault("pill", f"OUTSIDE OUR TOP {TOP_N}")
+        return []
+    return []
+
+
+def verify_facts(winners_csv: Path = None) -> List[str]:
+    """Problems with config.VERIFIED_FACTS against data/raw/mvp_winners.csv; empty when every check holds."""
+    from config import MVP_WINNERS_CSV as default
+    w = pd.read_csv(winners_csv or default)
+    out = []
+    for f in VERIFIED_FACTS:
+        c = f.get("check") or {}
+        if "no_winner_position" in c and (w["position"] == c["no_winner_position"]).any():
+            out.append(f"{f['fact']}: a {c['no_winner_position']} won in "
+                       f"{', '.join(map(str, w.loc[w['position'] == c['no_winner_position'], 'season']))}")
+        if "last_non_qb" in c:
+            year, name = c["last_non_qb"]
+            nq = w[w["position"] != "QB"].sort_values("season")
+            if nq.empty or int(nq.iloc[-1]["season"]) != year or nq.iloc[-1]["player_name"] != name:
+                out.append(f"{f['fact']}: the last non-QB winner is {nq.iloc[-1]['player_name']} ({nq.iloc[-1]['season']})")
+        if "all_qb_since" in c and (w[w["season"] >= c["all_qb_since"]]["position"] != "QB").any():
+            out.append(f"{f['fact']}: a non-QB won since {c['all_qb_since']}")
+        if not c:
+            out.append(f"{f['fact']}: no automatic check; verify it by hand")
+    return out
+
+
 def make_reel(outdir: Path = CURRENT_PRED_DIR, frames_only: bool = False, write_script: bool = True,
               story_file: Optional[Path] = None, script_only: bool = False, spec: Optional[dict] = None) -> Path:
     """The weekly reel, or with story_file a one-off. The story file (JSON) names the board player and the hook,
-    and may set story_type, prev_rank/cur_rank, labels (over the rank, before/after), note (facts for the
+    and may set story_type, prev_rank/cur_rank, labels (over the rank, before/after), pill (the frame 0 label in
+    place of the tier), checklist (extra posting-checklist lines), note (facts for the
     script), cards ([[label, value]] for the Proof scene, instead of stat cells), script (hand-written beats for
     REEL_SCENES, question, instagram_caption, hashtags; else one is generated) and name. A one-off writes
     reel/reel_{name}.mp4, _script.txt and _meta.json, leaving the weekly files alone."""
@@ -896,14 +1024,28 @@ def make_reel(outdir: Path = CURRENT_PRED_DIR, frames_only: bool = False, write_
     past_no1 = frozenset(history.loc[history["rank"] == 1, "player_id"].astype(str))
     recent = story_history(outdir, week)            # earlier weeks' stories, newest first (rotation)
     scenario = None
+    menu, flags = [], []
     if kind == "what_if":                            # manual: the board with a scenario applied (src/publish/what_if.py)
         story, scenario, own_cards = what_if_story(spec, board, season, week)
     else:
-        story = _story_from_file(spec, board) if spec else \
-            pick_story(board, load_prev_ranks(outdir / ".prev_board_mvp.csv"), past_no1, season_lows(history, week),
-                       week=week, recent=recent)
+        if spec:
+            story = _story_from_file(spec, board)
+            flags = _menu_story_facts(story, outdir, board, season)    # a menu story told from a story file
+        else:
+            notables, flags = notable_candidates(outdir, board, season)
+            menu = story_menu(board, load_prev_ranks(outdir / ".prev_board_mvp.csv"), past_no1,
+                              season_lows(history, week), week=week, recent=recent, notables=notables)
+            story = rotate(menu, recent)
+            print("Story menu (ranked): " + "; ".join(
+                f"{s.story_type} {s.player['player_name']}" + (" <- picked" if s is story else "") for s in menu))
+        for fl in flags:
+            print(f"  [WARN] {fl}")
         if kind == "numbers_vs_narrative":
             story.extra["fact"] = str(spec.get("voter_fact", "")).strip()
+            if story.extra["fact"] and fold(story.extra["fact"]).lower().rstrip(".") not in \
+                    {fold(f["fact"]).lower().rstrip(".") for f in VERIFIED_FACTS}:
+                flags.append("voter_fact isn't in config.VERIFIED_FACTS: " + f'"{story.extra["fact"]}"; add it '
+                             "there with a source once checked")
             story.reason = story.reason or "manual: numbers vs narrative (your take is recorded face-cam)"
         own_cards = add_story_facts(story, board, week)  # case_for / numbers vs narrative / head_to_head stats
     path = rank_history(history, str(story.player["player_id"]))
@@ -945,7 +1087,8 @@ def make_reel(outdir: Path = CURRENT_PRED_DIR, frames_only: bool = False, write_
     stem = f"reel_{spec.get('name', story.story_type)}" if spec else "reel"
     video_name = f"{stem}.mp4" if spec else "reel_latest.mp4"
 
-    (reel_dir / f"{stem}_script.txt").write_text(script_text(story, script, season, week, cards, board, stem), encoding="utf-8")
+    (reel_dir / f"{stem}_script.txt").write_text(script_text(story, script, season, week, cards, board, stem, menu, flags),
+                                                encoding="utf-8")
     p = story.player
     meta = {
         "sport": "nfl", "season": season, "through_week": week, "stats_through": f"Week {week}",
@@ -977,7 +1120,12 @@ def make_reel(outdir: Path = CURRENT_PRED_DIR, frames_only: bool = False, write_
                            if c in scenario.columns]].to_csv(reel_dir / f"{stem}_scenario.csv", index=False)
     if story.rival is not None:
         meta["rival"] = {k: str(story.rival[k]) for k in ("player_name", "team", "position", "player_key")}
-    facts = {k: v for k, v in story.extra.items() if k in ("direction", "case", "pair", "what_if")}
+    if menu:                              # every candidate this week, ranked (config.REEL_STORY_WEIGHTS)
+        meta["story_menu"] = [{"story_type": s.story_type, "player_key": str(s.player["player_key"]), "reason": s.reason,
+                               "picked": s is story} for s in menu]
+    if flags:
+        meta["flags"] = list(flags)
+    facts = {k: v for k, v in story.extra.items() if k in ("direction", "case", "pair", "what_if", "outlier", "notable")}
     if facts:
         meta["story_facts"] = facts
     if not spec:                          # the weekly reel keeps the last few weeks' stories (rotation rule)

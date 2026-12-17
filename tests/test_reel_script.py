@@ -167,7 +167,8 @@ def test_driver_team_and_unclear():
     assert d["driver"] == "team" and d["team"]["window"] == "5-1"
     cold = flat.copy()
     cold["win_pct"] = 4 / 14                                      # 3-5, then 1-5: the team went the other way
-    assert driver(cold, _week8(), 17)["driver"] == "unclear"
+    assert driver(cold, _week8(), 17)["driver"] == "steady"      # and none of his rates moved enough to matter
+    assert driver(_row(), None, 17)["driver"] == "unclear"         # no earlier board
 
 
 def test_then_now_lines():
@@ -262,3 +263,135 @@ def test_hook_reads_naturally():
     p = " || ".join(check(script(hook=ROBOT)))
     assert "the way a fan would" in p
     assert not any("the way a fan would" in x for x in check(script(hook=NATURAL)))
+
+
+# ── Meaningful-change thresholds, the steady driver, history claims, the new story types (Dec 2026) ──
+WK = "predictions/2026/board_mvp_wk{:02d}.csv"
+
+
+def _board(week):
+    return pd.read_csv(WK.format(week), dtype={"player_id": str})
+
+
+def _goff_frame():
+    b11, b14 = _board(11), _board(14)
+    goff = b14[b14["player_name"] == "Jared Goff"].iloc[0]
+    then = b11[b11["player_name"] == "Jared Goff"].iloc[0].copy()
+    then["week"] = 11
+    s = Story("tier_change", goff, 6, 5, "Joins the Front Runners", "", extra={"direction": "join"})
+    return s, b14, story_frame(s, b14, then, 14, b11)
+
+
+def test_meaningful_needs_both_thresholds():
+    from src.publish.reel_script import meaningful
+    assert not meaningful("pass_ypg", 271.6, 274.8)              # Goff 2026 Weeks 11-14: +3.2 (1%)
+    assert meaningful("passer_rating", 93.2, 101.0)               # Dak 2026 Weeks 8-11: +7.8 (8%)
+    assert not meaningful("passer_rating", 120.0, 125.5)          # +5.5 clears 5 points but not 5%
+    assert not meaningful("td_int", 1.0, 1.4)                     # 40% but under one point
+    assert not meaningful("not_a_stat", 1, 100)
+
+
+def test_goff_week14_is_steady_and_names_who_moved():
+    s, b14, f = _goff_frame()
+    assert f["driver"]["driver"] == "steady"
+    assert not any(r["meaningful"] for r in f["driver"]["rates"])
+    assert [c["name"] for c in f["crossed"]] == ["Patrick Mahomes"]          # No. 5 in Week 11, No. 6 now
+    from src.publish.reel_script import frame_lines
+    text = "\n".join(frame_lines(s, f))
+    assert "held steady while others moved around him" in text and "Patrick Mahomes" in text
+    assert "single biggest change" not in text
+
+
+def test_trivial_change_in_the_proof_is_flagged():
+    s, b14, f = _goff_frame()
+    bad = {"beats": [
+        {"scene": "hook", "text": "Jared Goff climbed into our Front Runners over three weeks."},
+        {"scene": "proof", "text": "What happened? Since Week 11, his passing yards rose from about two seventy-two "
+                                   "to nearly two seventy-five a game."},
+        {"scene": "context", "text": "Two spots from our top three, behind teammate Jahmyr Gibbs."},
+        {"scene": "ask", "text": "Can Goff pass Gibbs and crack our top 3?"}],
+        "question": "Can Goff pass Gibbs and crack our top 3?", "instagram_caption": "x", "hashtags": ["#a"] * 5}
+    p = problems(bad, s, b14, f)
+    assert any("trivial change" in x and "two seventy-two" in x for x in p), p
+    honest = copy.deepcopy(bad)
+    honest["beats"][1]["text"] = ("What happened? His numbers held steady over three weeks while Patrick Mahomes "
+                                  "slipped behind him.")
+    assert not any("trivial change" in x for x in problems(honest, s, b14, f))
+
+
+def test_then_now_lines_mark_steady_rates():
+    from src.publish.reel_script import then_now_lines
+    b11, b14 = _board(11), _board(14)
+    then = b11[b11["player_name"] == "Jared Goff"].iloc[0].copy()
+    then["week"] = 11
+    text = "\n".join(then_now_lines(b14[b14["player_name"] == "Jared Goff"].iloc[0], then, 14))
+    assert "(steady: below the meaningful-change threshold; never a reason)" in text
+
+
+def test_history_claims_only_verified_facts():
+    from src.publish.reel_script import history_claim_problems as h
+    for ok in ("No wide receiver has won the AP NFL MVP award.", "No receiver has ever won MVP.",
+               "No WR has ever won MVP.", "Every MVP since 2013 has been a quarterback.",
+               "Should a receiver ever win MVP?", "Detroit has won five straight."):
+        assert h([ok]) == [], ok
+    for bad in ("No quarterback has won MVP.", "Josh Allen won MVP in 2024.", "No running back has won MVP since 2013."):
+        assert h([bad]), bad
+
+
+def test_verified_facts_hold():
+    from src.publish.render_reel import verify_facts
+    assert verify_facts() == []
+
+
+def _jsn_story():
+    from src.publish.reel_story import positional_outliers
+    b14 = _board(14)
+    r, o = positional_outliers(b14)[0]
+    return Story("positional_outlier", r, 10, 7, "1,591 yards and 14 TDs", "", extra={"outlier": o}), b14
+
+
+EX6 = {"beats": [
+    {"scene": "hook", "text": "Jaxon Smith-Njigba is the only receiver in our MVP conversation."},
+    {"scene": "proof", "text": "Nearly sixteen hundred total yards and fourteen touchdowns, and he climbed three spots "
+                               "this week to No. 7."},
+    {"scene": "context", "text": "Every other player in our top 10 is a quarterback or running back."},
+    {"scene": "ask", "text": "Should a receiver ever win MVP? Yes or no?"}],
+    "question": "Should a receiver ever win MVP?",
+    "instagram_caption": "Should a receiver ever win MVP? Jaxon Smith-Njigba is the only receiver in our top 10.",
+    "hashtags": ["#StingerNFL", "#GoHawks", "#JaxonSmithNjigba", "#NFLMVP", "#MVPRace"]}
+EX7 = {"beats": [
+    {"scene": "hook", "text": "Caleb Williams is still outside our top 10. Here's why."},
+    {"scene": "proof", "text": "He's missed three games, and our board counts those as zeros."},
+    {"scene": "context", "text": "He's No. 11, right on the bubble."},
+    {"scene": "ask", "text": "Does Caleb crack our top 10 before the season ends? Yes or no?"}],
+    "question": "Does Caleb crack our top 10 this season?",
+    "instagram_caption": "Does Caleb Williams crack our top 10? He's No. 11, three missed games behind.",
+    "hashtags": ["#StingerNFL", "#DaBears", "#CalebWilliams", "#NFLMVP", "#MVPRace"]}
+
+
+def test_example_6_positional_outlier_passes():
+    s, b14 = _jsn_story()
+    assert s.player["player_name"] == "Jaxon Smith-Njigba"
+    assert problems(EX6, s, b14, {"ranks": {10, 7}}) == []
+    vague = copy.deepcopy(EX6)
+    vague["beats"][0]["text"] = "Jaxon Smith-Njigba climbed from 10 to 7 this week."
+    vague["beats"][2]["text"] = "Every other player in our top 10 plays somewhere else."
+    assert any("outlier" in x for x in problems(vague, s, b14, {"ranks": {10, 7}}))
+
+
+def test_example_7_notable_outside_passes():
+    b14 = _board(14)
+    r = b14[b14["player_name"] == "Caleb Williams"].iloc[0]
+    s = Story("notable_outside", r, 11, 11, "Still outside our top 10", "")
+    assert problems(EX7, s, b14, story_frame(s, b14, None, 14)) == []
+    assert problems(EX7, s, b14) == []                            # his rank in the context isn't a repeat
+
+
+def test_prompt_carries_the_new_examples_and_counter_example():
+    from src.publish.reel_script import system_prompt
+    p = system_prompt()
+    for b in EX6["beats"] + EX7["beats"]:
+        assert b["text"] in p, b["text"]
+    assert "COUNTER-EXAMPLE" in p and "two seventy-two to nearly two seventy-five" in p
+    assert "No wide receiver has won the AP NFL MVP award." in p
+    assert "single biggest change" not in p
