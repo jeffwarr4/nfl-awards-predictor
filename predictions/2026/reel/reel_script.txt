@@ -1,38 +1,38 @@
-NFL MVP REEL — WEEK 14, 2026
-Story: tier_change — Joins the Front Runners
-Jared Goff (DET QB): No. 6 -> No. 5
-Why this story: Jared Goff joined the Front Runners (No. 5, was No. 6 last week)
+NFL MVP REEL — WEEK 15, 2026
+Story: case_for — The case for Purdy
+Brock Purdy (SF QB): No. 1 -> No. 1
+Why this story: the case for Brock Purdy: his numbers next to past MVP front-runners' at this point of the season
 Video: 21 s (20 s + 1 s hold). Post this first; the board posts the next day.
 Record over the video in Instagram; add the Captions sticker (most people watch muted).
 
-Story frame: the last three weeks (Week 11 to Week 14), his last three games; driver: unclear; milestone: top 3 (Jahmyr Gibbs)
+Story frame: this week (last week's board to this one); driver: unclear; milestone: hold No. 1 (Josh Allen)
 
 SCRIPT (48 words)
 
 SCENE 1 · HOOK · 0:00–0:03
-Jared Goff climbed into our Front Runners over three weeks.
+Brock Purdy's numbers still look like an MVP's this week.
 
 SCENE 2 · PROOF · 0:03–0:13
-What happened? Since Week 11, his passing yards rose from about two seventy-two to nearly two seventy-five a game.
+His 120 passer rating beats past front-runners' 107 at this point, and his 5.3 TD to INT ratio beats their 4.4.
 
 SCENE 3 · CONTEXT · 0:13–0:16
-Two spots from our top three, behind teammate Jahmyr Gibbs.
+Josh Allen is chasing him at No. 2.
 
 SCENE 4 · ASK · 0:16–0:20
-Can Goff pass Gibbs and crack our top 3?
+Can Purdy hold off Josh Allen for No. 1?
 
 QUESTION ON SCREEN
-Can Goff pass Gibbs and crack our top 3?
+Can Purdy hold off Josh Allen for No. 1?
 
 INSTAGRAM CAPTION
-Can Jared Goff pass Jahmyr Gibbs and crack our top 3? Goff climbed from No. 6 to No. 5 in three weeks, joining our Front Runners. Full board at stingercollectibles.com.
+Can Purdy hold off Josh Allen for No. 1? This week, Brock Purdy's numbers still look like an MVP front-runner's, with a 120.4 passer rating that beats their 107.2. Full board at stingercollectibles.com.
 
 HASHTAGS
-#StingerNFL #NFLMVP #JaredGoff #OnePride #NFLWeek14
+#StingerNFL #NFLMVP #BrockPurdy #FTTB #MVPRace
 
 CHECKS
-First draft: the four beats total 52 words; they must total 40-50 (rewritten)
+First draft: passed
 
 POSTING CHECKLIST
 - Set reel_cover.png (frame 0, the hook frame) as the cover, not the closing question card.
-- Tag 1-2 active fan accounts for DET: (none set: add DET to FAN_ACCOUNTS in config.py)
+- Tag 1-2 active fan accounts for SF: (none set: add SF to FAN_ACCOUNTS in config.py)

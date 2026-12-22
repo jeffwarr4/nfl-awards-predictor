@@ -1,14 +1,14 @@
 {
-  "status": "WARN",
+  "status": "PASS",
   "sport": "NFL",
   "season": 2026,
-  "through_week": 14,
-  "as_of": "2026-12-15",
-  "checked_utc": "2026-12-15 15:19",
+  "through_week": 15,
+  "as_of": "2026-12-22",
+  "checked_utc": "2026-12-22 15:19",
   "replay": false,
   "board": {
-    "through_week": 14,
-    "updated_utc": "2026-12-15 15:19"
+    "through_week": 15,
+    "updated_utc": "2026-12-22 15:19"
   },
   "thresholds": {
     "FRESHNESS_MAX_LAG_DAYS": 1,
@@ -24,44 +24,38 @@
     {
       "name": "freshness",
       "status": "PASS",
-      "summary": "Stats through Week 14; schedule expects Week 14 (as of 2026-12-15, lag 1 d)",
+      "summary": "Stats through Week 15; schedule expects Week 15 (as of 2026-12-22, lag 1 d)",
       "messages": [
         {
           "level": "PASS",
-          "text": "Week 14: 15 of 15 games in the feed."
+          "text": "Week 15: 16 of 16 games in the feed."
         }
       ],
       "details": {
-        "as_of": "2026-12-15",
+        "as_of": "2026-12-22",
         "lag_days": 1,
-        "expected_week": 14,
-        "through_week": 14
+        "expected_week": 15,
+        "through_week": 15
       }
     },
     {
       "name": "exclusions",
       "status": "PASS",
-      "summary": "1,663 excluded (position 1,444, min_team_game_share 219, empty_feed_row 14); 0 unconfigured",
+      "summary": "1,695 excluded (position 1,466, min_team_game_share 229); 0 unconfigured",
       "messages": [],
       "details": {
         "counts": {
-          "position": 1444,
-          "min_team_game_share": 219,
-          "empty_feed_row": 14
+          "position": 1466,
+          "min_team_game_share": 229
         },
         "unconfigured": []
       }
     },
     {
       "name": "coverage",
-      "status": "WARN",
-      "summary": "20 leaders: 19 OK, 1 WARN",
-      "messages": [
-        {
-          "level": "WARN",
-          "text": "Scrimmage yards No. 4 Bijan Robinson (ATL, 1536): rank 32 (below 30)."
-        }
-      ],
+      "status": "PASS",
+      "summary": "20 leaders: 20 OK",
+      "messages": [],
       "details": {
         "leaders": [
           {
@@ -69,7 +63,7 @@
             "pos": 1,
             "leader": "Joe Burrow",
             "team": "CIN",
-            "value": 3759,
+            "value": 4016,
             "status": "OK",
             "note": "rank 4",
             "match": "name+team",
@@ -78,53 +72,53 @@
           {
             "stat": "Passing yards",
             "pos": 2,
-            "leader": "Jordan Love",
-            "team": "GB",
-            "value": 3662,
-            "status": "OK",
-            "note": "rank 15",
-            "match": "name+team",
-            "model_name": "Jordan Love"
-          },
-          {
-            "stat": "Passing yards",
-            "pos": 3,
             "leader": "Kirk Cousins",
             "team": "MIN",
-            "value": 3616,
+            "value": 3878,
             "status": "OK",
-            "note": "rank 16",
+            "note": "rank 17",
             "match": "name+team",
             "model_name": "Kirk Cousins"
           },
           {
             "stat": "Passing yards",
+            "pos": 3,
+            "leader": "Jordan Love",
+            "team": "GB",
+            "value": 3877,
+            "status": "OK",
+            "note": "rank 11",
+            "match": "name+team",
+            "model_name": "Jordan Love"
+          },
+          {
+            "stat": "Passing yards",
             "pos": 4,
+            "leader": "Bryce Young",
+            "team": "CAR",
+            "value": 3862,
+            "status": "OK",
+            "note": "rank 15",
+            "match": "name+team",
+            "model_name": "Bryce Young"
+          },
+          {
+            "stat": "Passing yards",
+            "pos": 5,
             "leader": "Jared Goff",
             "team": "DET",
-            "value": 3573,
+            "value": 3740,
             "status": "OK",
             "note": "rank 5",
             "match": "name+team",
             "model_name": "Jared Goff"
           },
           {
-            "stat": "Passing yards",
-            "pos": 5,
-            "leader": "Dak Prescott",
-            "team": "DAL",
-            "value": 3533,
-            "status": "OK",
-            "note": "rank 14",
-            "match": "name+team",
-            "model_name": "Dak Prescott"
-          },
-          {
             "stat": "Passing TDs",
             "pos": 1,
             "leader": "Joe Burrow",
             "team": "CIN",
-            "value": 30,
+            "value": 32,
             "status": "OK",
             "note": "rank 4",
             "match": "name+team",
@@ -135,7 +129,7 @@
             "pos": 2,
             "leader": "Brock Purdy",
             "team": "SF",
-            "value": 29,
+            "value": 32,
             "status": "OK",
             "note": "rank 1",
             "match": "name+team",
@@ -144,42 +138,42 @@
           {
             "stat": "Passing TDs",
             "pos": 3,
-            "leader": "Dak Prescott",
-            "team": "DAL",
-            "value": 28,
+            "leader": "Bryce Young",
+            "team": "CAR",
+            "value": 30,
             "status": "OK",
-            "note": "rank 14",
+            "note": "rank 15",
             "match": "name+team",
-            "model_name": "Dak Prescott"
+            "model_name": "Bryce Young"
           },
           {
             "stat": "Passing TDs",
             "pos": 4,
             "leader": "Jordan Love",
             "team": "GB",
-            "value": 27,
+            "value": 29,
             "status": "OK",
-            "note": "rank 15",
+            "note": "rank 11",
             "match": "name+team",
             "model_name": "Jordan Love"
           },
           {
             "stat": "Passing TDs",
             "pos": 5,
-            "leader": "C.J. Stroud",
-            "team": "HOU",
-            "value": 26,
+            "leader": "Kirk Cousins",
+            "team": "MIN",
+            "value": 28,
             "status": "OK",
-            "note": "rank 19",
+            "note": "rank 17",
             "match": "name+team",
-            "model_name": "C.J. Stroud"
+            "model_name": "Kirk Cousins"
           },
           {
             "stat": "Scrimmage yards",
             "pos": 1,
             "leader": "Jahmyr Gibbs",
             "team": "DET",
-            "value": 1879,
+            "value": 2031,
             "status": "OK",
             "note": "rank 3",
             "match": "name+team",
@@ -190,9 +184,9 @@
             "pos": 2,
             "leader": "Chuba Hubbard",
             "team": "CAR",
-            "value": 1585,
+            "value": 1695,
             "status": "OK",
-            "note": "rank 13",
+            "note": "rank 14",
             "match": "name+team",
             "model_name": "Chuba Hubbard"
           },
@@ -201,9 +195,9 @@
             "pos": 3,
             "leader": "Jaxon Smith-Njigba",
             "team": "SEA",
-            "value": 1577,
+            "value": 1642,
             "status": "OK",
-            "note": "rank 7",
+            "note": "rank 6",
             "match": "name+team",
             "model_name": "Jaxon Smith-Njigba"
           },
@@ -212,9 +206,9 @@
             "pos": 4,
             "leader": "Bijan Robinson",
             "team": "ATL",
-            "value": 1536,
-            "status": "WARN",
-            "note": "rank 32 (below 30)",
+            "value": 1641,
+            "status": "OK",
+            "note": "rank 23",
             "match": "name+team",
             "model_name": "Bijan Robinson"
           },
@@ -223,9 +217,9 @@
             "pos": 5,
             "leader": "James Cook III",
             "team": "BUF",
-            "value": 1478,
+            "value": 1593,
             "status": "OK",
-            "note": "rank 8",
+            "note": "rank 7",
             "match": "name+team",
             "model_name": "James Cook"
           },
@@ -234,7 +228,7 @@
             "pos": 1,
             "leader": "Jahmyr Gibbs",
             "team": "DET",
-            "value": 19,
+            "value": 21,
             "status": "OK",
             "note": "rank 3",
             "match": "name+team",
@@ -245,9 +239,9 @@
             "pos": 2,
             "leader": "Chuba Hubbard",
             "team": "CAR",
-            "value": 17,
+            "value": 19,
             "status": "OK",
-            "note": "rank 13",
+            "note": "rank 14",
             "match": "name+team",
             "model_name": "Chuba Hubbard"
           },
@@ -256,9 +250,9 @@
             "pos": 3,
             "leader": "Christian McCaffrey",
             "team": "SF",
-            "value": 16,
+            "value": 17,
             "status": "OK",
-            "note": "rank 9",
+            "note": "rank 8",
             "match": "name+team",
             "model_name": "Christian McCaffrey"
           },
@@ -269,127 +263,126 @@
             "team": "DAL",
             "value": 15,
             "status": "OK",
-            "note": "rank 50",
+            "note": "rank 56",
             "match": "name+team",
             "model_name": "Javonte Williams"
           },
           {
             "stat": "Total TDs",
             "pos": 5,
-            "leader": "James Cook III",
-            "team": "BUF",
-            "value": 14,
+            "leader": "Jaxon Smith-Njigba",
+            "team": "SEA",
+            "value": 15,
             "status": "OK",
-            "note": "rank 8",
+            "note": "rank 6",
             "match": "name+team",
-            "model_name": "James Cook"
+            "model_name": "Jaxon Smith-Njigba"
           }
         ],
         "leader_games": [
           [
             "Joe Burrow",
-            13,
-            13
-          ],
-          [
-            "Jordan Love",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Kirk Cousins",
+            15,
+            15
+          ],
+          [
+            "Jordan Love",
+            14,
+            14
+          ],
+          [
+            "Bryce Young",
             14,
             14
           ],
           [
             "Jared Goff",
-            13,
-            13
-          ],
-          [
-            "Dak Prescott",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Joe Burrow",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Brock Purdy",
-            12,
-            12
-          ],
-          [
-            "Dak Prescott",
             13,
             13
+          ],
+          [
+            "Bryce Young",
+            14,
+            14
           ],
           [
             "Jordan Love",
-            13,
-            13
+            14,
+            14
           ],
           [
-            "C.J. Stroud",
-            13,
-            13
+            "Kirk Cousins",
+            15,
+            15
           ],
           [
             "Jahmyr Gibbs",
-            12,
-            12
+            13,
+            13
           ],
           [
             "Chuba Hubbard",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Jaxon Smith-Njigba",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Bijan Robinson",
-            13,
-            13
+            14,
+            14
           ],
           [
             "James Cook III",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Jahmyr Gibbs",
-            12,
-            12
+            13,
+            13
           ],
           [
             "Chuba Hubbard",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Christian McCaffrey",
-            13,
-            13
+            14,
+            14
           ],
           [
             "Javonte Williams",
-            13,
-            13
+            14,
+            14
           ],
           [
-            "James Cook III",
-            13,
-            13
+            "Jaxon Smith-Njigba",
+            14,
+            14
           ]
         ],
         "counts": {
-          "OK": 19,
-          "WARN": 1
+          "OK": 20
         }
       }
     }

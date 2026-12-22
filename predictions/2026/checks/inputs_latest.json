@@ -1,10 +1,10 @@
 {
   "season": 2026,
-  "through_week": 14,
-  "updated_utc": "2026-12-15 15:19",
+  "through_week": 15,
+  "updated_utc": "2026-12-22 15:19",
   "replay": false,
-  "rows": 14405,
-  "players": 1918,
+  "rows": 15504,
+  "players": 1943,
   "games_by_week": {
     "1": 16,
     "2": 16,
@@ -19,13 +19,14 @@
     "11": 13,
     "12": 16,
     "13": 14,
-    "14": 15
+    "14": 15,
+    "15": 16
   },
-  "stats_sha256": "a245d8ae8119104643ac4df29eca056f0c315adca1fad84775d37ec2f2e4e4b3",
+  "stats_sha256": "4d1f1e125c876fa8eb420531c6eb49c4ee906920445698aaa6d6bd278e443e52",
   "previous_run": {
-    "through_week": 13,
-    "stats_sha256": "9cbdb279aca62ffc2dd6ddc4ddf9385f7998b2b20f9991de226039caf604769c",
-    "rows": 13373,
-    "updated_utc": "2026-12-08 15:18"
+    "through_week": 14,
+    "stats_sha256": "a245d8ae8119104643ac4df29eca056f0c315adca1fad84775d37ec2f2e4e4b3",
+    "rows": 14405,
+    "updated_utc": "2026-12-15 15:19"
   }
 }
